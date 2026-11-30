@@ -666,8 +666,41 @@ $('#detailTable tbody').addEventListener('click',event=>{
   if(btn)editarIdentificacao(Number(btn.dataset.identPk));
 });
 
+// Desdobra apenas faturas com valores individuais comprovados e total conciliado.
+function separarFaturasLocaliza(r){
+  if(r.origem!=='LOCALIZA'||!String(r.placa||'').includes(','))return [r];
+  const desc=String(r.descricao||'');
+  const ref=desc.match(/\b(?:AFMTZ|AGMTZ)\s+\d+\b/)?.[0];
+  if(!ref)return [r];
+  const platePattern=/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/g;
+  const cents=s=>Math.round(Number(s.replace(/\./g,'').replace(',','.'))*100);
+  let items=[];
+  if(r.categoria==='Locação'){
+    const details=desc.split('12 veículos: ')[1];
+    if(!details)return [r];
+    for(const group of details.split(';')){
+      const m=group.match(/^(.*?)\s*\(([^,()]+),\s*R\$\s*([\d.]+,\d{2})(?:\s+cada)?\)/);
+      if(!m)return [r];
+      const plates=m[1].match(platePattern)||[];
+      for(const placa of plates)items.push({placa,valor:cents(m[3])/100,descricao:'Aluguel — '+m[2].trim()+' — 01 a 30/11/2026 — '+ref});
+    }
+  }else if(r.categoria==='Infrações'){
+    const body=desc.split(ref+' — ')[1];
+    if(!body)return [r];
+    for(const group of body.split(';')){
+      const m=group.trim().match(/^([A-Z]{3}\d[A-Z0-9]\d{2}):\s*(.*?)\s*,\s*R\$\s*([\d.]+,\d{2})/);
+      if(!m)return [r];
+      items.push({placa:m[1],valor:cents(m[3])/100,descricao:m[2]+' — '+ref});
+    }
+  }else return [r];
+  const sourcePlates=[...new Set(String(r.placa).split(',').map(p=>p.trim()))].sort().join(',');
+  const itemPlates=[...new Set(items.map(x=>x.placa))].sort().join(',');
+  if(items.length<2||sourcePlates!==itemPlates||items.reduce((a,x)=>a+Math.round(x.valor*100),0)!==Math.round(r.valor*100))return [r];
+  return items.map((item,i)=>({...r,...item,id:String(r.id||r.pk)+':item:'+(i+1),fatura_original:ref}));
+}
+
 function load(data,live){
-  all=(data||[]).map(r=>({...r,valor:Number(r.valor)||0,data:String(r.data||'').slice(0,10)})).filter(r=>r.data&&r.categoria);
+  all=(data||[]).map(r=>({...r,valor:Number(r.valor)||0,data:String(r.data||'').slice(0,10)})).filter(r=>r.data&&r.categoria).flatMap(separarFaturasLocaliza);
   resetOptions();
   $('#statusBar').textContent=(live?'Banco conectado':'Dados carregados')+' · '+num(all.length)+' registros';
   apply();
