@@ -226,6 +226,28 @@ def map_header(headers):
     return found
 
 
+def detalhe_localiza_novembro(payload):
+    """Complementa somente as três faturas comprovadas; mantém a chave original."""
+    if normalized(payload.get("origem")) != "localiza":
+        return payload
+    raw = os.environ.get("NUCLEO_LOCALIZA_DETALHES_202611", "")
+    if not raw:
+        return payload
+    import json
+    details = json.loads(raw)
+    reference = str(payload.get("id_origem", "")) + " " + str(payload.get("descricao", ""))
+    matches = set(re.findall(r"\b(A[FG]MTZ)\s+(\d+)\b", reference.upper()))
+    if len(matches) != 1:
+        return payload
+    key = " ".join(next(iter(matches)))
+    item = details.get(key)
+    if not item or payload.get("valor_centavos") != item["valor_centavos"]:
+        return payload
+    payload["placa"] = item["placa"]
+    payload["descricao"] = item["descricao"]
+    return payload
+
+
 def row_to_expense(row, mapping, index):
     def field(name):
         pos = mapping.get(name)
@@ -245,7 +267,7 @@ def row_to_expense(row, mapping, index):
     if not payload["id_origem"]:
         ident += f"|linha:{index}"
     payload["chave"] = hashlib.sha256(ident.encode("utf-8")).hexdigest()
-    return payload
+    return detalhe_localiza_novembro(payload)
 
 
 def parse_uploaded_file(file_name, stream):
@@ -605,6 +627,25 @@ def corrigir_origem_webposto_20261130():
                 stored.origem = "POSTO XODÓ"
                 changed += 1
     print(f"ORIGEM_WEBPOSTO_20261130: corrigidos={changed}", flush=True)
+
+
+@app.on_event("startup")
+def complementar_localiza_novembro_20261130():
+    if engine.dialect.name != "postgresql" or not os.environ.get("NUCLEO_LOCALIZA_DETALHES_202611"):
+        return
+    changed = matched = 0
+    with SessionLocal.begin() as db:
+        records = db.scalars(select(Despesa).where(func.upper(Despesa.origem) == "LOCALIZA")).all()
+        for stored in records:
+            payload = {"origem": stored.origem, "id_origem": stored.id_origem,
+                       "descricao": stored.descricao, "placa": stored.placa,
+                       "valor_centavos": stored.valor_centavos}
+            result = detalhe_localiza_novembro(payload)
+            if (result["placa"], result["descricao"]) != (stored.placa, stored.descricao):
+                stored.placa = result["placa"]
+                stored.descricao = result["descricao"]
+                changed += 1
+    print(f"DETALHES_LOCALIZA_202611: corrigidos={changed}", flush=True)
 
 
 @app.get("/health")
