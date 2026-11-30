@@ -232,7 +232,7 @@ def detalhe_localiza_novembro(payload):
         return payload
     import json
     details = {}
-    for env in ("NUCLEO_LOCALIZA_DETALHES_202611", "NUCLEO_LOCALIZA_DETALHES_202609"):
+    for env in ("NUCLEO_LOCALIZA_DETALHES_202611", "NUCLEO_LOCALIZA_DETALHES_202609", "NUCLEO_LOCALIZA_DETALHES_202610"):
         raw = os.environ.get(env, "")
         if raw:
             details.update(json.loads(raw))
@@ -634,7 +634,7 @@ def corrigir_origem_webposto_20261130():
 
 @app.on_event("startup")
 def complementar_localiza_novembro_20261130():
-    if engine.dialect.name != "postgresql" or not any(os.environ.get(env) for env in ("NUCLEO_LOCALIZA_DETALHES_202611", "NUCLEO_LOCALIZA_DETALHES_202609")):
+    if engine.dialect.name != "postgresql" or not any(os.environ.get(env) for env in ("NUCLEO_LOCALIZA_DETALHES_202611", "NUCLEO_LOCALIZA_DETALHES_202609", "NUCLEO_LOCALIZA_DETALHES_202610")):
         return
     changed = matched = 0
     with SessionLocal.begin() as db:
