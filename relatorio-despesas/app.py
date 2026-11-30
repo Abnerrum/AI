@@ -230,11 +230,14 @@ def detalhe_localiza_novembro(payload):
     """Complementa somente as três faturas comprovadas; mantém a chave original."""
     if normalized(payload.get("origem")) != "localiza":
         return payload
-    raw = os.environ.get("NUCLEO_LOCALIZA_DETALHES_202611", "")
-    if not raw:
-        return payload
     import json
-    details = json.loads(raw)
+    details = {}
+    for env in ("NUCLEO_LOCALIZA_DETALHES_202611", "NUCLEO_LOCALIZA_DETALHES_202609"):
+        raw = os.environ.get(env, "")
+        if raw:
+            details.update(json.loads(raw))
+    if not details:
+        return payload
     reference = str(payload.get("id_origem", "")) + " " + str(payload.get("descricao", ""))
     matches = set(re.findall(r"\b(A[FG]MTZ)\s+(\d+)\b", reference.upper()))
     if len(matches) != 1:
@@ -631,7 +634,7 @@ def corrigir_origem_webposto_20261130():
 
 @app.on_event("startup")
 def complementar_localiza_novembro_20261130():
-    if engine.dialect.name != "postgresql" or not os.environ.get("NUCLEO_LOCALIZA_DETALHES_202611"):
+    if engine.dialect.name != "postgresql" or not any(os.environ.get(env) for env in ("NUCLEO_LOCALIZA_DETALHES_202611", "NUCLEO_LOCALIZA_DETALHES_202609")):
         return
     changed = matched = 0
     with SessionLocal.begin() as db:
