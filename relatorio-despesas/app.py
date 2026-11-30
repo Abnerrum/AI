@@ -128,6 +128,12 @@ class ArquivoExcel(Base):
     )
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+class LoteImportado(Base):
+    __tablename__ = "lotes_importados"
+    chave: Mapped[str] = mapped_column(String(64), primary_key=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 Base.metadata.create_all(engine)
 
 app = FastAPI(title="Relatório Financeiro — Núcleo Service", docs_url=None, redoc_url=None)
@@ -459,6 +465,42 @@ def require_csrf(request: Request, body=None):
     valid = request.session.get("csrf_token")
     if not (token and valid and secrets.compare_digest(str(token), str(valid))):
         raise HTTPException(403, "Token de segurança inválido.")
+
+
+@app.on_event("startup")
+def importar_lote_privado():
+    """Importação única, sem substituir despesas existentes ou expor dados no Git."""
+    raw = os.environ.get("NUCLEO_LOTE_COMBUSTIVEL_20261130", "")
+    if not raw:
+        return
+    if engine.dialect.name != "postgresql":
+        raise RuntimeError("Importação requer PostgreSQL persistente.")
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    rows, mapping, _ = parse_uploaded_file("lote.csv", io.BytesIO(raw.encode("utf-8")))
+    candidates = [row_to_expense(row, mapping, i) for i, row in enumerate(rows, 2) if row]
+    if len(candidates) != 11 or any(x is None for x in candidates) or sum(x["valor_centavos"] for x in candidates) != 205566:
+        raise ValueError("Lote de combustível não confere.")
+    with SessionLocal.begin() as db:
+        # Serializa este lote entre processos concorrentes.
+        claimed = db.execute(pg_insert(LoteImportado).values(chave=digest).on_conflict_do_nothing(index_elements=["chave"]).returning(LoteImportado.chave)).scalar_one_or_none()
+        if claimed is None:
+            return
+        added = 0
+        skipped = 0
+        for item in candidates:
+            # Também reconhece importações anteriores com origem/descrição diferentes.
+            existing = db.scalar(select(Despesa.pk).where(
+                Despesa.data == item["data"],
+                func.upper(Despesa.placa) == item["placa"].upper(),
+                Despesa.valor_centavos == item["valor_centavos"],
+            ).limit(1))
+            if existing is not None:
+                skipped += 1
+                continue
+            db.add(Despesa(**item))
+            db.flush()
+            added += 1
+    print(f"LOTE_COMBUSTIVEL_20261130: inseridos={added}, existentes={skipped}", flush=True)
 
 
 @app.get("/health")
