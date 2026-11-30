@@ -676,13 +676,14 @@ function separarFaturasLocaliza(r){
   const cents=s=>Math.round(Number(s.replace(/\./g,'').replace(',','.'))*100);
   let items=[];
   if(r.categoria==='Locação'){
-    const details=desc.split('12 veículos: ')[1];
-    if(!details)return [r];
+    const period=desc.match(/\b\d{2} a \d{2}\/\d{2}\/\d{4}\b/)?.[0];
+    const details=desc.split(/\d+ veículos: /)[1];
+    if(!details||!period)return [r];
     for(const group of details.split(';')){
       const m=group.match(/^(.*?)\s*\(([^,()]+),\s*R\$\s*([\d.]+,\d{2})(?:\s+cada)?\)/);
       if(!m)return [r];
       const plates=m[1].match(platePattern)||[];
-      for(const placa of plates)items.push({placa,valor:cents(m[3])/100,descricao:'Aluguel — '+m[2].trim()+' — 01 a 30/11/2026 — '+ref});
+      for(const placa of plates)items.push({placa,valor:cents(m[3])/100,descricao:'Aluguel — '+m[2].trim()+' — '+period+' — '+ref});
     }
   }else if(r.categoria==='Infrações'){
     const body=desc.split(ref+' — ')[1];
