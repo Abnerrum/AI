@@ -580,6 +580,33 @@ def classificar_lotes_novembro_20261130():
     print(f"CLASSIFICACAO_20261130: corrigidos={changed}", flush=True)
 
 
+@app.on_event("startup")
+def corrigir_origem_webposto_20261130():
+    """Normaliza a origem dos abastecimentos WebPosto do lote semanal."""
+    if engine.dialect.name != "postgresql":
+        return
+    raw = os.environ.get("NUCLEO_LOTE_COMBUSTIVEL_20261130", "")
+    if not raw:
+        return
+    rows, mapping, _ = parse_uploaded_file("lote.csv", io.BytesIO(raw.encode("utf-8")))
+    changed = 0
+    with SessionLocal.begin() as db:
+        for i, row in enumerate(rows, 2):
+            item = row_to_expense(row, mapping, i)
+            if not item:
+                continue
+            stored = db.scalar(select(Despesa).where(
+                Despesa.origem == "VELOE GO / WEBPOSTO",
+                Despesa.id_origem == item["id_origem"],
+                Despesa.data == item["data"],
+                Despesa.valor_centavos == item["valor_centavos"]
+            ).limit(1))
+            if stored is not None:
+                stored.origem = "POSTO XODÓ"
+                changed += 1
+    print(f"ORIGEM_WEBPOSTO_20261130: corrigidos={changed}", flush=True)
+
+
 @app.get("/health")
 def health():
     try:
