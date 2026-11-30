@@ -503,6 +503,38 @@ def importar_lote_privado():
     print(f"LOTE_COMBUSTIVEL_20261130: inseridos={added}, existentes={skipped}", flush=True)
 
 
+@app.on_event("startup")
+def importar_clara_20261130():
+    raw = os.environ.get("NUCLEO_LOTE_CLARA_20261130", "")
+    if not raw:
+        return
+    if engine.dialect.name != "postgresql":
+        raise RuntimeError("Importação requer PostgreSQL persistente.")
+    digest = hashlib.sha256(("CLARA:" + raw).encode("utf-8")).hexdigest()
+    rows, mapping, _ = parse_uploaded_file("clara.csv", io.BytesIO(raw.encode("utf-8")))
+    candidates = [row_to_expense(row, mapping, i) for i, row in enumerate(rows, 2) if row]
+    if len(candidates) != 32 or any(x is None for x in candidates) or sum(x["valor_centavos"] for x in candidates) != 299463:
+        raise ValueError("Lote Clara não confere.")
+    with SessionLocal.begin() as db:
+        claimed = db.execute(pg_insert(LoteImportado).values(chave=digest).on_conflict_do_nothing(index_elements=["chave"]).returning(LoteImportado.chave)).scalar_one_or_none()
+        if claimed is None:
+            return
+        added = skipped = 0
+        for item in candidates:
+            uid = item["id_origem"]
+            existing = db.scalar(select(Despesa.pk).where(
+                func.upper(Despesa.origem) == "CLARA",
+                Despesa.id_origem.in_([uid, uid.removeprefix("CLARA:")])
+            ).limit(1))
+            if existing is not None:
+                skipped += 1
+                continue
+            db.add(Despesa(**item))
+            db.flush()
+            added += 1
+    print(f"LOTE_CLARA_20261130: inseridos={added}, existentes={skipped}", flush=True)
+
+
 @app.get("/health")
 def health():
     try:
