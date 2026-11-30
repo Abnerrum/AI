@@ -535,6 +535,51 @@ def importar_clara_20261130():
     print(f"LOTE_CLARA_20261130: inseridos={added}, existentes={skipped}", flush=True)
 
 
+@app.on_event("startup")
+def classificar_lotes_novembro_20261130():
+    """Corrige apenas os registros importados nesta atualização, sem alterar outros campos."""
+    if engine.dialect.name != "postgresql":
+        return
+    with SessionLocal.begin() as db:
+        changed = 0
+        for env in ("NUCLEO_LOTE_COMBUSTIVEL_20261130", "NUCLEO_LOTE_CLARA_20261130"):
+            raw = os.environ.get(env, "")
+            if not raw:
+                continue
+            rows, mapping, _ = parse_uploaded_file("lote.csv", io.BytesIO(raw.encode("utf-8")))
+            for i, row in enumerate(rows, 2):
+                item = row_to_expense(row, mapping, i)
+                if not item:
+                    continue
+                stored = db.scalar(select(Despesa).where(Despesa.origem == item["origem"], Despesa.id_origem == item["id_origem"], Despesa.data == item["data"], Despesa.valor_centavos == item["valor_centavos"]).limit(1))
+                if stored is None or stored.atendimento not in ("Não informado", "Não classificado", ""):
+                    continue
+                plate = stored.placa.strip().upper()
+                classification = None
+                if env == "NUCLEO_LOTE_COMBUSTIVEL_20261130":
+                    if plate in ("TEU2C47", "TXI5B84"):
+                        classification = "Fora de Garantia"
+                    elif plate in ("TEW0F24", "TEW0F15", "TXA3E97"):
+                        classification = "Garantia"
+                elif stored.categoria == "Material de OS":
+                    # Regra específica para materiais: somente Reyner Machado é fora de garantia.
+                    if plate in ("0689", "9281"):
+                        classification = "Garantia"
+                else:
+                    # Não presumir classificação de uma transação a partir de um único histórico.
+                    history = db.execute(select(Despesa.atendimento, func.count(Despesa.pk)).where(
+                        Despesa.origem == "CLARA", Despesa.placa.in_([plate, plate.lstrip("0"), "Cartão " + plate]),
+                        Despesa.categoria == stored.categoria, Despesa.data < date(2026, 11, 23),
+                        Despesa.atendimento.in_(["Garantia", "Fora de Garantia"])
+                    ).group_by(Despesa.atendimento)).all()
+                    if len(history) == 1:
+                        classification = history[0][0]
+                if classification:
+                    stored.atendimento = classification
+                    changed += 1
+    print(f"CLASSIFICACAO_20261130: corrigidos={changed}", flush=True)
+
+
 @app.get("/health")
 def health():
     try:
