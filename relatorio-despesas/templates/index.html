@@ -534,8 +534,8 @@ function renderTable(){
     <td style="color:var(--muted)">${i+1}</td>
     <td>${esc(fmtDate(r.data))}</td>
     <td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${CAT_COLORS[r.categoria]||'#4a7cb8'};margin-right:6px"></span>${esc(r.categoria)}</td>
-    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis" title="${esc(r.descricao)}">${esc(descricaoExibida(r))}${r.material_utilizado?`<span class="manual-detail">Original: ${esc(r.descricao)}</span>`:''}${r.referencia_os?`<span class="manual-detail">OS: ${esc(r.referencia_os)}</span>`:''}${String(r.observacoes_identificacao||'').trim()?`<span class="manual-observation"><strong>Observação:</strong> ${esc(r.observacoes_identificacao)}</span>`:''}</td>
-    <td>${esc(r.placa)||'—'}</td>
+    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;${r.origem==='LOCALIZA'?'white-space:normal;overflow-wrap:anywhere':''}" title="${esc(r.descricao)}">${esc(descricaoExibida(r))}${r.material_utilizado?`<span class="manual-detail">Original: ${esc(r.descricao)}</span>`:''}${r.referencia_os?`<span class="manual-detail">OS: ${esc(r.referencia_os)}</span>`:''}${String(r.observacoes_identificacao||'').trim()?`<span class="manual-observation"><strong>Observação:</strong> ${esc(r.observacoes_identificacao)}</span>`:''}</td>
+    <td style="${r.origem==='LOCALIZA'?'white-space:normal;overflow-wrap:anywhere;max-width:240px':''}">${esc(r.placa)||'—'}</td>
     <td>${esc(r.atendimento)||'—'}</td>
     <td class="person-cell" title="${esc(tipoNomeFonte(r))}">
       <div class="person-actions">
