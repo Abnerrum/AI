@@ -1,11 +1,9 @@
 venv/
-.venv/
-node_modules/
-.env
-.env.*
-!.env.example
 __pycache__/
-*.pyc
-
 .pytest_cache/
-/dist/
+*.db*
+sessoes/
+relatorios/
+.env
+painel_dados/
+anexos/
