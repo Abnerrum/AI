@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Assistente Nucleo</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/estatico/icone.svg">
+<link rel="stylesheet" href="/estatico/painel.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="lateral" id="lateral" aria-label="Menu">
+    <div class="lateral-topo">
+      <div class="marca">
+        <span class="marca-icone" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 14.2 9.8 21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/><path d="m19 3 .7 2.3L22 6l-2.3.7L19 9l-.7-2.3L16 6l2.3-.7L19 3Z"/></svg>
+        </span>
+        <h1>Assistente Núcleo</h1>
+      </div>
+      <button class="icone-lateral" id="fechar-lateral" type="button" title="Fechar menu" aria-label="Fechar menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+    </div>
+
+    <nav class="lateral-menu">
+      <button class="item-lateral" id="nova" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        Nova conversa
+      </button>
+      <label class="item-lateral seletor-agente" for="agente">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+        <select id="agente" aria-label="Escolher agente por departamento"></select>
+      </label>
+      <span class="agente-descricao" id="agente-descricao">Seu assistente especializado</span>
+      <span class="perfil-acesso" id="perfil-acesso" hidden></span>
+
+      <button class="item-lateral" id="modo-direto" type="button" title="Ligado: o agente executa qualquer comando direto, sem perguntar nem pedir Permitir.">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
+        <span id="modo-direto-texto">Executar direto</span>
+      </button>
+
+      <div class="lateral-titulo" id="titulo-rotinas">Rotinas</div>
+      <button class="item-lateral" id="rotina-confronto" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+        Confronto venda GSPN
+      </button>
+
+      <div class="lateral-titulo">Ferramentas</div>
+      <button class="item-lateral" id="conhecimentos" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+        Conhecimentos
+      </button>
+      <button class="item-lateral" id="compartilhamentos" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        Links públicos
+      </button>
+      <button class="item-lateral" id="extensao" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4a2 2 0 1 0 4 0h2v6h-2a2 2 0 1 0 0 4h2v4H3v-6h2a2 2 0 1 0 0-4H3V7h6Z"/></svg>
+        Extensão Chrome
+      </button>
+      <button class="item-lateral" id="acesso-rh" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg>
+        Configurar acesso RH
+      </button>
+      <button class="item-lateral" id="conta-claude-rh" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        Conta Claude RH
+      </button>
+      <button class="item-lateral item-trava" id="trava-claude" type="button" aria-label="Alterar limite diário"></button>
+    </nav>
+
+    <div class="lateral-rodape">
+      <div class="uso-grupo">
+        <span class="indicador-online" aria-hidden="true"></span>
+        <span class="uso-claude" id="uso-claude" title="Limite diário de mensagens; o consumo de créditos depende do tamanho das conversas."></span>
+      </div>
+      <form method="post" action="/sair">
+        <button class="botao-sair" type="submit">Sair</button>
+      </form>
+    </div>
+  </aside>
+  <div class="fundo-lateral" id="fundo-lateral" hidden></div>
+
+  <div class="principal">
+  <header class="barra-topo">
+    <button class="icone-lateral" id="abrir-lateral" type="button" title="Abrir menu" aria-label="Abrir menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+    <span class="barra-titulo" id="barra-titulo">Assistente Núcleo</span>
+  </header>
+
+  <main class="conversa" id="conversa"></main>
+
+  <dialog class="modal-conhecimentos" id="modal-conhecimentos">
+    <div class="modal-cabecalho">
+      <div>
+        <h2>Conhecimentos ensinados</h2>
+        <p>Memória local dos processos que você ensinar. Claude recebe só os trechos relacionados para poupar tokens.</p>
+      </div>
+      <button class="botao-leve" id="fechar-conhecimentos" type="button">Fechar</button>
+    </div>
+    <textarea id="texto-conhecimentos" aria-label="Conteúdo dos conhecimentos ensinados" spellcheck="false"></textarea>
+    <div class="modal-rodape">
+      <span class="status" id="status-conhecimentos"></span>
+      <button class="botao-principal" id="salvar-conhecimentos" type="button">Salvar conhecimentos</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal-conhecimentos modal-acesso-rh" id="modal-acesso-rh">
+    <div class="modal-cabecalho">
+      <div>
+        <h2>Acesso exclusivo ao RH</h2>
+        <p>Crie um login separado. Essa conta poderá usar somente o agente de Recursos Humanos.</p>
+      </div>
+      <button class="botao-leve" id="fechar-acesso-rh" type="button">Fechar</button>
+    </div>
+    <div class="campos-acesso-rh">
+      <label>Login do RH<input id="usuario-rh" autocomplete="username" minlength="3" maxlength="128" required></label>
+      <label>Senha nova<input id="senha-rh" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+      <label>Repita a senha<input id="repetir-senha-rh" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+    </div>
+    <div class="modal-rodape">
+      <span class="status" id="status-acesso-rh"></span>
+      <button class="botao-principal" id="salvar-acesso-rh" type="button">Salvar acesso</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal-conhecimentos modal-acesso-rh" id="modal-claude-rh">
+    <div class="modal-cabecalho">
+      <div>
+        <h2>Conta Claude do RH</h2>
+        <p>O agente de Recursos Humanos usará uma conta Claude separada, sem alterar a conta dos outros departamentos.</p>
+      </div>
+      <button class="botao-leve" id="fechar-claude-rh" type="button">Fechar</button>
+    </div>
+    <div class="informacao-conta-rh">
+      <strong>selecao@gruponucleoservice.com.br</strong>
+      <span id="status-claude-rh">Verificando conexão...</span>
+      <p>O login oficial será aberto em uma nova janela neste computador. Conclua a autenticação no site da Anthropic. Não digite a senha do Claude neste painel.</p>
+    </div>
+    <div class="modal-rodape">
+      <span class="status" id="status-login-claude-rh"></span>
+      <button class="botao-leve" id="verificar-claude-rh" type="button">Verificar conexão</button>
+      <button class="botao-principal" id="login-claude-rh" type="button">Entrar na conta Claude</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal-conhecimentos" id="modal-compartilhamentos">
+    <div class="modal-cabecalho">
+      <div>
+        <h2>Relatórios compartilhados</h2>
+        <p>Qualquer pessoa com um link ativo pode ver aquele relatório. Os links permanecem ativos até serem revogados. Não compartilhe dados confidenciais.</p>
+      </div>
+      <button class="botao-leve" id="fechar-compartilhamentos" type="button">Fechar</button>
+    </div>
+    <div id="lista-compartilhamentos" class="lista-compartilhamentos"></div>
+  </dialog>
+
+  <dialog class="modal-conhecimentos modal-acesso-rh" id="modal-extensao">
+    <div class="modal-cabecalho">
+      <div>
+        <h2>Extensão para Chrome e Edge</h2>
+        <p>Grava o processo no seu próprio navegador, já logado nos sites, e manda para o agente aprender.</p>
+      </div>
+      <button class="botao-leve" id="fechar-extensao" type="button">Fechar</button>
+    </div>
+    <ol class="passos-extensao">
+      <li>No Chrome, abra <code>chrome://extensions</code> (no Edge: <code>edge://extensions</code>).</li>
+      <li>Ligue o <strong>Modo do desenvolvedor</strong>.</li>
+      <li>Clique em <strong>Carregar sem compactação</strong> e escolha a pasta <code>assistente-web\extensao_chrome</code>.</li>
+      <li>Clique no ícone da extensão, em <strong>Configurar</strong>, e cole o endereço e a chave abaixo.</li>
+    </ol>
+    <div class="campos-acesso-rh">
+      <label>Endereço do painel<input id="extensao-servidor" readonly></label>
+      <label>Chave da extensão<input id="extensao-token" readonly></label>
+    </div>
+    <div class="modal-rodape">
+      <span class="status" id="status-extensao">Não compartilhe a chave: quem a tiver pode ensinar os agentes.</span>
+      <button class="botao-leve" id="nova-chave-extensao" type="button">Gerar nova chave</button>
+      <button class="botao-principal" id="copiar-chave-extensao" type="button">Copiar chave</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal-conhecimentos modal-acesso-rh" id="modal-confronto">
+    <div class="modal-cabecalho">
+      <div>
+        <h2>Confronto venda GSPN</h2>
+        <p>Valor pago x orçamento no COS, salvar rascunho, criar venda GSPN e liberar. O agente Operacional roda a lista inteira sozinho.</p>
+      </div>
+      <button class="botao-leve" id="fechar-confronto" type="button">Fechar</button>
+    </div>
+    <div class="campos-acesso-rh">
+      <label>Lista de OS (planilha .xlsx/.csv ou .txt)
+        <input type="file" id="confronto-lista" accept=".xlsx,.xlsm,.csv,.txt,image/*">
+      </label>
+      <small>Sem arquivo, continua a última lista de onde parou (pula as OS já concluídas). Antes, abra o <strong>Edge - Assistente</strong> da área de trabalho e entre no COS.</small>
+    </div>
+    <div class="robo-progresso" id="robo-progresso" hidden>
+      <progress id="robo-barra" max="1" value="0" style="width:100%"></progress>
+      <div id="robo-texto"></div>
+    </div>
+    <div class="modal-rodape">
+      <span class="status" id="status-confronto"></span>
+      <button class="botao-leve" id="iniciar-confronto" type="button" title="Mais lento: o agente faz pela tela. Use para lista em print/foto.">Rodar com o agente</button>
+      <button class="botao-leve" id="parar-robo" type="button" hidden>■ Parar robô</button>
+      <button class="botao-principal" id="iniciar-robo" type="button" title="Rápido: ~5 segundos por OS, sem perguntar">⚡ Rodar robô</button>
+    </div>
+    <hr>
+    <div class="campos-acesso-rh">
+      <label>Relatório Excel (qualquer dia)
+        <select id="confronto-data"></select>
+      </label>
+    </div>
+    <div class="modal-rodape">
+      <span class="status" id="status-relatorio-confronto"></span>
+      <button class="botao-leve" id="gerar-relatorio-confronto" type="button">⬇ Gerar relatório</button>
+    </div>
+  </dialog>
+
+  <footer class="compositor" id="compositor">
+    <div class="previas" id="previas"></div>
+    <div class="modo-ensino">
+      <label><input type="checkbox" id="ensinar"><span class="ensino-icone" aria-hidden="true">✦</span><span><strong>Ensinar um processo</strong><small>O agente aprende e guarda qualquer rotina, de qualquer área</small></span></label>
+      <button class="botao-leve botao-edge" id="gravar-edge" type="button" title="Abre o Edge neste PC e grava o que você fizer para o agente aprender">● Gravar no Edge</button>
+    </div>
+    <div class="barra-gravacao" id="barra-gravacao" hidden>
+      <span class="ponto-gravando" aria-hidden="true"></span>
+      <div class="gravacao-info">
+        <strong id="gravacao-titulo">Gravando no Edge</strong>
+        <small id="gravacao-detalhe">Faça o processo no Edge. Se quiser, explique no campo de mensagem o que ele faz.</small>
+      </div>
+      <button class="botao-principal" id="parar-gravacao" type="button">Parar e ensinar</button>
+      <button class="botao-leve" id="descartar-gravacao" type="button">Descartar</button>
+    </div>
+    <div class="linha">
+      <button class="icone" id="anexar" type="button" title="Anexar foto, print ou arquivo" aria-label="Anexar foto, print ou arquivo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3"/></svg>
+      </button>
+      <button class="icone" id="microfone" type="button" title="Gravar áudio" aria-label="Gravar áudio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <textarea id="texto" rows="1" aria-label="Mensagem para o assistente" placeholder="Pergunte ao Assistente"></textarea>
+      <button class="icone enviar" id="enviar" type="button" title="Enviar" aria-label="Enviar mensagem">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+      <button class="icone parar" id="parar" type="button" title="Parar" aria-label="Parar resposta" hidden>
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+      </button>
+    </div>
+    <div class="dica-compositor">Enter para enviar <span>·</span> Shift + Enter para nova linha <span>·</span> Você também pode colar imagens</div>
+    <div class="status" id="status"></div>
+    <input type="file" id="arquivo" multiple hidden>
+  </footer>
+  </div>
+</div>
+<script src="/estatico/painel.js"></script>
+</body>
+</html>

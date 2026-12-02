@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+.pytest_cache/
+*.db*
+sessoes/
+relatorios/
+.env
+painel_dados/
+anexos/
+venv-antigo-*/
+resultado_confronto_*.csv
+*.log
+gerar_relatorio_confronto.py

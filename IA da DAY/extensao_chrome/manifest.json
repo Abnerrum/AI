@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Assistente Núcleo - Ensinar",
+  "version": "1.0.0",
+  "description": "Grava o processo que você faz no navegador e ensina o agente do departamento no Assistente Núcleo.",
+  "permissions": ["storage", "unlimitedStorage", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Assistente Núcleo - Ensinar", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ]
+}

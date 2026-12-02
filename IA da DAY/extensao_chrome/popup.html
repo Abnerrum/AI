@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Assistente Núcleo</title>
+<style>
+  :root { color-scheme: light dark; --destaque: #5b5ce2; --perigo: #c0394b; --borda: #d9dce6; --suave: #717b8f; }
+  body { width: 320px; margin: 0; padding: 14px; font: 13px system-ui, sans-serif; }
+  h1 { margin: 0 0 2px; font-size: 15px; }
+  p { margin: 0 0 10px; color: var(--suave); font-size: 12px; }
+  label { display: grid; gap: 4px; margin-bottom: 9px; font-size: 12px; font-weight: 600; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; background: transparent; color: inherit; }
+  textarea { min-height: 64px; resize: vertical; }
+  button { width: 100%; margin-top: 6px; padding: 9px; border: 0; border-radius: 9px; font: inherit; font-weight: 650; cursor: pointer; background: var(--destaque); color: #fff; }
+  button.leve { background: transparent; color: var(--suave); border: 1px solid var(--borda); }
+  button.gravar { background: var(--perigo); }
+  button:disabled { opacity: .5; cursor: default; }
+  .status { min-height: 16px; margin-top: 8px; color: var(--suave); font-size: 12px; }
+  .rec { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-weight: 650; color: var(--perigo); }
+  .rec::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--perigo); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <h1>Assistente Núcleo</h1>
+  <p>Faça o processo no navegador e o agente aprende.</p>
+
+  <section id="tela-config" hidden>
+    <label>Endereço do painel<input id="servidor" placeholder="http://localhost:5050"></label>
+    <label>Chave da extensão<input id="token" placeholder="Copie em 'Extensão Chrome' no painel"></label>
+    <button id="salvar-config">Salvar</button>
+  </section>
+
+  <section id="tela-principal" hidden>
+    <label>Departamento que vai aprender<select id="agente"></select></label>
+    <div id="parado">
+      <button class="gravar" id="iniciar">● Começar a gravar</button>
+    </div>
+    <div id="gravando" hidden>
+      <div class="rec" id="contagem">Gravando</div>
+      <label>O que esse processo faz? (opcional)<textarea id="observacao" placeholder="Ex.: lançar nota de garantia no Conta Azul"></textarea></label>
+      <button id="enviar">Parar e ensinar</button>
+      <button class="leve" id="descartar">Descartar gravação</button>
+    </div>
+    <button class="leve" id="abrir-painel">Abrir o painel</button>
+    <button class="leve" id="configurar">Configurar</button>
+  </section>
+  <div class="status" id="status"></div>
+<script src="popup.js"></script>
+</body>
+</html>
