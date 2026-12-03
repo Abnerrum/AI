@@ -172,6 +172,14 @@ html[data-theme="light"] .person-name{color:#2058a6}
 .fixed-only .kpi-row{grid-template-columns:220px 1fr auto}
 .fixed-only .cols3{grid-template-columns:1fr 1fr}
 @media(max-width:900px){.fixed-only .kpi-row,.fixed-only .cols3{grid-template-columns:1fr}}
+.competencia-grid{border-collapse:collapse;border:1px solid var(--border);font-variant-numeric:tabular-nums}
+.competencia-grid th,.competencia-grid td{border:1px solid var(--border);padding:11px 14px;text-align:right;white-space:nowrap}
+.competencia-grid th:first-child,.competencia-grid td:first-child{text-align:left;min-width:170px}
+.competencia-grid thead th{background:#173153;color:#e0ecff;font-weight:800}
+.competencia-grid tbody tr:nth-child(even){background:rgba(100,140,190,.07)}
+.competencia-grid tbody td:nth-last-child(2){font-weight:700}
+.competencia-grid tbody tr:last-child{background:#173153}
+.competencia-grid tbody tr:last-child td{font-weight:800;color:#fff;border-top:2px solid #537da8}
 </style>
 </head>
 <body>
@@ -254,7 +262,7 @@ html[data-theme="light"] .person-name{color:#2058a6}
 
   <div class="card">
     <div class="card-title" style="margin-top:18px">Despesas por conta × competência</div>
-    <div style="overflow-x:auto"><table style="width:100%;min-width:650px">
+    <div style="overflow-x:auto"><table class="competencia-grid" style="width:100%;min-width:650px">
       <thead><tr><th>Conta / categoria</th><th>Set/2026</th><th>Out/2026</th><th>Nov/2026</th><th>Acumulado</th><th>% do total de despesas</th></tr></thead>
       <tbody id="fixedCostRows"></tbody>
     </table></div>
