@@ -715,7 +715,10 @@ def dashboard(request: Request):
 def records(request: Request):
     require_auth(request)
     with SessionLocal() as db:
-        records = db.scalars(select(Despesa).order_by(Despesa.data.desc(), Despesa.pk.desc())).all()
+        records = db.scalars(select(Despesa).where(
+            Despesa.data >= date(2026, 9, 1),
+            Despesa.data < date(2026, 12, 1),
+        ).order_by(Despesa.data.desc(), Despesa.pk.desc())).all()
         identificacoes = {r.despesa_pk: r for r in db.scalars(select(IdentificacaoUso)).all()}
         pessoas_fonte = {r.id_origem: r for r in db.scalars(select(PessoaFonte)).all()}
         titulares_cartoes = {r.cartao: r.titular for r in db.scalars(select(TitularCartao)).all()}
