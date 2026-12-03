@@ -542,7 +542,7 @@ function updateFixedCosts(){
   ];
   $('#fixedCostRows').innerHTML=groups.filter(([,rs],i)=>rs.length||i<3).map(([name,rs])=>{
     const entries=Object.entries(groupBy(rs,r=>r.categoria)).sort((a,b)=>sum(b[1])-sum(a[1]));
-    return line(name,rs,'competencia-subtotal')+entries.map(([cat,items])=>line(cat,items,'competencia-item')).join('');
+    return (name==='CUSTOS FIXOS'?'':line(name,rs,'competencia-subtotal'))+entries.map(([cat,items])=>line(cat,items,'competencia-item')).join('');
   }).join('')+line('TOTAL GERAL',rows);
 }
 
