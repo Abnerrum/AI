@@ -537,7 +537,7 @@ function updateFixedCosts(){
   const groups=[
     ['GARANTIA',rows.filter(r=>r.atendimento==='Garantia')],
     ['FORA DE GARANTIA',rows.filter(r=>r.atendimento==='Fora de Garantia')],
-    ['CUSTOS FIXOS — SEM CLASSIFICAÇÃO',rows.filter(r=>r.origem==='CUSTOS FIXOS'&&!['Garantia','Fora de Garantia'].includes(r.atendimento))],
+    ['CUSTOS FIXOS',rows.filter(r=>r.origem==='CUSTOS FIXOS'&&!['Garantia','Fora de Garantia'].includes(r.atendimento))],
     ['OUTRAS DESPESAS SEM CLASSIFICAÇÃO',rows.filter(r=>r.origem!=='CUSTOS FIXOS'&&!['Garantia','Fora de Garantia'].includes(r.atendimento))]
   ];
   $('#fixedCostRows').innerHTML=groups.filter(([,rs],i)=>rs.length||i<3).map(([name,rs])=>{
