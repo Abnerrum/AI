@@ -495,12 +495,33 @@ def corrigir_alimentacao_cartoes_reyner():
         print(f"ALIMENTACAO_CARTOES_REYNER: corrigidos={changed}", flush=True)
 
 
+def manutencao_localiza_tey9f33(x):
+    return (normalized(x.origem) == "localiza"
+            and x.data.year == 2026 and x.data.month == 11
+            and x.valor_centavos == 64950
+            and "TEY9F33" in (x.placa or "").upper()
+            and "3536304" in ((x.descricao or "") + " " + (x.id_origem or "")))
+
+
+@app.on_event("startup")
+def corrigir_manutencao_localiza_tey9f33():
+    with SessionLocal.begin() as db:
+        rows = db.scalars(select(Despesa).where(
+            Despesa.data >= date(2026, 11, 1), Despesa.data < date(2026, 12, 1),
+            Despesa.valor_centavos == 64950
+        )).all()
+        for row in rows:
+            if manutencao_localiza_tey9f33(row):
+                row.categoria = "Manutenção"
+                row.atendimento = "Garantia"
+
+
 def serialize_expense(x, identificacao=None, pessoa_fonte=None, titular_por_cartao=""):
     titular_direto = pessoa_fonte.titular_cartao if pessoa_fonte else ""
     titular = titular_direto or titular_por_cartao
     vinculo = "transacao" if titular_direto else ("cartao" if titular_por_cartao else "")
-    return {"pk": x.pk, "data": x.data.isoformat(), "categoria": x.categoria,
-            "descricao": x.descricao, "placa": x.placa, "atendimento": classificacao_alimentacao(x) or ("Fora de Garantia" if locacao_fora_garantia(x) else x.atendimento),
+    return {"pk": x.pk, "data": x.data.isoformat(), "categoria": "Manutenção" if manutencao_localiza_tey9f33(x) else x.categoria,
+            "descricao": x.descricao, "placa": x.placa, "atendimento": "Garantia" if manutencao_localiza_tey9f33(x) else (classificacao_alimentacao(x) or ("Fora de Garantia" if locacao_fora_garantia(x) else x.atendimento)),
             "origem": x.origem, "fornecedor": x.fornecedor,
             "valor": x.valor_centavos / 100, "situacao": x.situacao, "id": x.id_origem,
             "responsavel_uso": identificacao.responsavel if identificacao else "",
