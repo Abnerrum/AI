@@ -521,7 +521,8 @@ function apply(){
     if(f.endMonth&&m>f.endMonth)return false;
     if(f.startDate&&r.data<f.startDate)return false;
     if(f.endDate&&r.data>f.endDate)return false;
-    if(_segFilter&&r.atendimento!==_segFilter)return false;
+    const includeFixedWithFora=fixedOnly&&_segFilter==='Fora de Garantia'&&r.origem==='CUSTOS FIXOS';
+    if(_segFilter&&r.atendimento!==_segFilter&&!includeFixedWithFora)return false;
     return true;
   });
   render();
