@@ -134,6 +134,13 @@ class LoteImportado(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class EdicaoDespesa(Base):
+    __tablename__ = "edicoes_despesa"
+    chave: Mapped[str] = mapped_column(String(400), primary_key=True)
+    dados: Mapped[str] = mapped_column(Text, nullable=False)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 Base.metadata.create_all(engine)
 
 app = FastAPI(title="Relatório Financeiro — Núcleo Service", docs_url=None, redoc_url=None)
@@ -887,7 +894,9 @@ def records(request: Request):
                     registros.append(child)
             else:
                 registros.append(item)
-        return {"registros": registros,
+        import json
+        edicoes = {e.chave: json.loads(e.dados) for e in db.scalars(select(EdicaoDespesa)).all()}
+        return {"registros": registros, "edicoes": edicoes,
                 "total": len(registros),
                 "storage_ready": not (os.environ.get("COOKIE_SECURE") == "1" and engine.dialect.name == "sqlite")}
 
@@ -992,6 +1001,53 @@ def download_excel_file(file_id: int, request: Request):
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"},
         )
+
+
+@app.put("/api/edicoes-despesa")
+async def editar_despesa_completa(request: Request):
+    require_auth(request)
+    require_csrf(request)
+    require_persistent_storage()
+    import json
+    try:
+        payload = await request.json()
+        pk = int(payload["pk"])
+        ref = str(payload["id"])
+        key = f"{pk}:{ref}"
+        if len(key) > 400:
+            raise ValueError("Identificador inválido.")
+        values = {}
+        for field, limit in {"categoria":160,"descricao":2000,"placa":100,"atendimento":100,
+                             "origem":150,"fornecedor":2000,"situacao":100,
+                             "responsavel_uso":255,"material_utilizado":1000,
+                             "referencia_os":255,"observacoes_identificacao":1000}.items():
+            value = payload.get(field, "")
+            if not isinstance(value, str) or len(value.strip()) > limit:
+                raise ValueError(f"Campo {field} inválido.")
+            values[field] = value.strip()
+        if not all(values[k] for k in ("categoria","descricao","origem")):
+            raise ValueError("Categoria, descrição e origem são obrigatórias.")
+        if values["atendimento"] not in ("Garantia","Fora de Garantia","Não informado","Não se aplica","Não classificado",""):
+            raise ValueError("Atendimento inválido.")
+        d = parse_date(payload["data"])
+        if not d or not date(2026,9,1) <= d < date(2026,12,1):
+            raise ValueError("Data deve estar entre setembro e novembro de 2026.")
+        values["data"] = d.isoformat()
+        values["valor"] = parse_money(payload["valor"]) / 100
+    except (ValueError, TypeError, KeyError, ArithmeticError) as err:
+        raise HTTPException(400, str(err))
+    with SessionLocal.begin() as db:
+        parent = pk if pk > 0 else abs(pk)//10
+        if not db.get(Despesa, parent):
+            raise HTTPException(404, "Lançamento não encontrado.")
+        row = db.get(EdicaoDespesa, key)
+        if row is None:
+            row = EdicaoDespesa(chave=key, dados=json.dumps(values, ensure_ascii=False))
+            db.add(row)
+        else:
+            row.dados = json.dumps(values, ensure_ascii=False)
+            row.atualizado_em = datetime.now(timezone.utc)
+    return {"chave":key,"edicao":values}
 
 
 @app.post("/api/manual", status_code=201)
