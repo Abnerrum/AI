@@ -244,7 +244,7 @@ html[data-theme="light"] .person-name{color:#2058a6}
   <!-- Category bar chart -->
   <div class="card">
     <div class="card-title">Despesas por categoria (R$)</div>
-    <canvas id="chartCategories" height="110"></canvas>
+    <div style="position:relative;height:320px;width:100%"><canvas id="chartCategories"></canvas></div>
   </div>
 
 
@@ -409,7 +409,7 @@ function initCharts(){
   cGroups=mkChart('chartGroups',{type:'bar',data:{labels:[],datasets:[{data:[],backgroundColor:['#2563eb','#8b5cf6','#22c55e'],borderRadius:5,borderSkipped:false}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw.toFixed(2).replace('.',',')+'%'}}},scales:{x:{max:100,grid:{color:'#1b2840'},ticks:{callback:v=>v+'%'}},y:{grid:{display:false}}}}});
 
   cOrigins=mkChart('chartOrigins',hbar([],[]));
-  cCats=mkChart('chartCategories',{type:'bar',data:{labels:[],datasets:[{data:[],backgroundColor:[],borderRadius:6,borderSkipped:false}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>brl(c.raw)}}},scales:{x:{grid:{display:false}},y:{grid:{color:'#1b2840'},ticks:{callback:v=>v>=1e3?'R$'+(v/1e3).toFixed(0)+'k':brl(v)}}}}});
+  cCats=mkChart('chartCategories',{type:'bar',data:{labels:[],datasets:[{data:[],backgroundColor:[],borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>brl(c.raw)}}},scales:{x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:45,minRotation:0,font:{size:12}}},y:{grid:{color:'#1b2840'},ticks:{callback:v=>v>=1e3?'R$'+(v/1e3).toFixed(0)+'k':brl(v)}}}}});
   cMonthly=mkChart('chartMonthly',vbar([],[{label:'Garantia',data:[],backgroundColor:'#2563ebcc',borderRadius:4},{label:'Fora de Garantia',data:[],backgroundColor:'#ef4444cc',borderRadius:4}]));
 }
 
