@@ -454,7 +454,8 @@ def count_records():
 
 
 def locacao_fora_garantia(x):
-    return (normalized(x.categoria) == "locacao"
+    return (normalized(x.origem) == "localiza"
+            and normalized(x.categoria) == "locacao"
             and re.sub(r"[^A-Z0-9]", "", (x.placa or "").upper()) in {"TEU2C47", "TXI5B84"})
 
 
@@ -665,6 +666,29 @@ def complementar_localiza_novembro_20261130():
                 stored.descricao = result["descricao"]
                 changed += 1
     print(f"DETALHES_LOCALIZA_202611: corrigidos={changed}", flush=True)
+
+@app.on_event("startup")
+def conferir_locacao_localiza_fora_garantia():
+    """Confere as seis cobranças comprovadas, sem criar lançamentos duplicados."""
+    expected = {
+        (9, "TEU2C47"): 337000, (9, "TXI5B84"): 399800,
+        (10, "TEU2C47"): 351235, (10, "TXI5B84"): 416685,
+        (11, "TEU2C47"): 351235, (11, "TXI5B84"): 416685,
+    }
+    with SessionLocal.begin() as db:
+        rows = db.scalars(select(Despesa).where(
+            func.upper(Despesa.origem) == "LOCALIZA",
+            Despesa.data >= date(2026, 9, 1), Despesa.data < date(2026, 12, 1)
+        )).all()
+        for (month, plate), amount in expected.items():
+            matches = [r for r in rows if r.data.month == month
+                       and normalized(r.categoria) == "locacao"
+                       and re.sub(r"[^A-Z0-9]", "", (r.placa or "").upper()) == plate
+                       and r.valor_centavos == amount]
+            if len(matches) == 1:
+                matches[0].atendimento = "Fora de Garantia"
+            print(f"LOCALIZA_FG_CONFERENCIA: mes={month} placa={plate} valor_centavos={amount} encontrados={len(matches)}", flush=True)
+
 
 
 @app.get("/health")
