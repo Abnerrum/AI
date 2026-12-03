@@ -691,6 +691,35 @@ def conferir_locacao_localiza_fora_garantia():
 
 
 
+@app.on_event("startup")
+def importar_custos_fg_imagem_20261203():
+    # Valores mensais transcritos da tabela fornecida pelo usuário.
+    dados = [
+        ("Folha", 1208349, 1785310, 1691879),
+        ("Premiação", 305735, 193540, 150000),
+        ("Vale Transporte", 114380, 208120, 168560),
+        ("Vale Alimentação", 310000, 424000, 417480),
+        ("Energia", 9863, 19306, 22063),
+        ("Água", 12063, 13461, 15500),
+        ("Telefone", 18397, 18397, 18397),
+        ("Internet", 11999, 11999, 11999),
+    ]
+    with SessionLocal.begin() as db:
+        for categoria, *valores in dados:
+            for mes, valor in zip((9, 10, 11), valores):
+                ref = f"IMG-CUSTOS-FG-2026-{mes:02d}-{normalized(categoria)}"
+                chave = hashlib.sha256(ref.encode()).hexdigest()
+                row = db.scalar(select(Despesa).where(Despesa.chave == chave))
+                if row is None:
+                    db.add(Despesa(chave=chave, data=date(2026, mes + 1, 1)-timedelta(days=1),
+                        categoria=categoria, descricao=f"{categoria} — competência {mes:02d}/2026 — tabela fornecida",
+                        placa="", atendimento="Fora de Garantia", origem="CUSTOS FIXOS",
+                        fornecedor="", valor_centavos=valor, situacao="Informado por imagem", id_origem=ref))
+                else:
+                    row.valor_centavos = valor
+                    row.atendimento = "Fora de Garantia"
+
+
 @app.get("/health")
 def health():
     try:
