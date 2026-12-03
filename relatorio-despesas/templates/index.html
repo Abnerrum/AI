@@ -180,7 +180,7 @@ html[data-theme="light"] .person-name{color:#2058a6}
 .competencia-grid tbody td:nth-last-child(2){font-weight:700}
 .competencia-grid tbody tr:last-child{background:#173153}
 .competencia-grid tbody tr:last-child td{font-weight:800;color:#fff;border-top:2px solid #537da8}
-.dash:not(.fixed-only) #competenciaCard{display:none!important}
+
 </style>
 </head>
 <body>
@@ -529,10 +529,10 @@ function apply(){
 }
 
 function updateFixedCosts(){
-  const rows=shown;
+  const rows=[...shown,...fixedSummaryRows()];
   const entries=Object.entries(groupBy(rows,r=>r.categoria)).sort((a,b)=>sum(b[1])-sum(a[1]));
   const months=['2026-09','2026-10','2026-11'];
-  const total=sum(shown);
+  const total=sum(rows);
   const pct=n=>total?(100*n/total).toFixed(1).replace('.',',')+'%':'0,0%';
   function line(name,rs){return '<tr><td>'+esc(name)+'</td>'+months.map(m=>'<td>'+brl(sum(rs.filter(r=>mkey(r)===m)))+'</td>').join('')+'<td>'+brl(sum(rs))+'</td><td>'+pct(sum(rs))+'</td></tr>'}
   $('#fixedCostRows').innerHTML=entries.map(([name,rs])=>line(name,rs)).join('')+line('TOTAL GERAL',rows);
