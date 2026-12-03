@@ -402,7 +402,7 @@ const num=v=>new Intl.NumberFormat('pt-BR').format(v);
 const mFmt=new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'});
 const fmtMonth=m=>{const[y,mo]=m.split('-').map(Number);return mFmt.format(new Date(Date.UTC(y,mo-1,1))).replace('.','')}
 const fmtDate=d=>d?d.split('-').reverse().join('/'):''
-const CAT_COLORS={'Locação':'#2563eb','Combustível':'#f97316','Alimentação':'#eab308','Manutenção':'#22c55e','Infrações':'#ef4444','Hospedagem':'#8b5cf6','Pedágio':'#06b6d4','Material de OS':'#14b8a6','Rastreamento':'#64748b','Folha':'#dc2626','Premiação':'#9333ea','Vale Transporte':'#0891b2','Vale Alimentação':'#ca8a04','Energia':'#ea580c','Água':'#0284c7','Telefone':'#db2777','Internet':'#059669'};
+const CAT_COLORS={'Custos Fixos':'#64748b','Locação':'#2563eb','Combustível':'#f97316','Alimentação':'#eab308','Manutenção':'#22c55e','Infrações':'#ef4444','Hospedagem':'#8b5cf6','Pedágio':'#06b6d4','Material de OS':'#14b8a6','Rastreamento':'#64748b','Folha':'#dc2626','Premiação':'#9333ea','Vale Transporte':'#0891b2','Vale Alimentação':'#ca8a04','Energia':'#ea580c','Água':'#0284c7','Telefone':'#db2777','Internet':'#059669'};
 const GROUPS={'Frotas':['Locação','Combustível','Manutenção','Infrações','Pedágio','Rastreamento'],'Viagens':['Alimentação','Hospedagem'],'Material':['Material','Materiais','Ferramentas','Material de OS'],'Pessoal':['Folha','Premiação','Vale Transporte','Vale Alimentação'],'Administrativo':['Energia','Água','Telefone','Internet']};
 
 Chart.defaults.color='#7a90b0';
@@ -430,18 +430,32 @@ function groupBy(rs,fn){const o={};for(const r of rs){const k=fn(r)||'(não info
 function sum(rs){return rs.reduce((a,r)=>a+Number(r.valor||0),0)}
 function mkey(r){return String(r.data||'').slice(0,7)}
 
+function fixedSummaryRows(){
+  const f=getF();
+  if(f.origin||f.category||f.plate||_segFilter)return [];
+  return all.filter(r=>r.origem==='CUSTOS FIXOS' &&
+    (!f.year||mkey(r).startsWith(f.year)) &&
+    (!f.startMonth||mkey(r)>=f.startMonth) &&
+    (!f.endMonth||mkey(r)<=f.endMonth) &&
+    (!f.startDate||r.data>=f.startDate) &&
+    (!f.endDate||r.data<=f.endDate))
+    .map(r=>({...r,categoria:'Custos Fixos'}));
+}
 function updateCharts(){
-  const catMap=groupBy(shown,r=>r.categoria);
+  const overview=[...shown,...fixedSummaryRows()];
+  const catMap=groupBy(overview,r=>r.categoria);
   const catSorted=Object.entries(catMap).sort((a,b)=>sum(b[1])-sum(a[1]));
 
   // Groups participation
   const gLabels=[],gVals=[];
-  const total=sum(shown)||1;
-  for(const[g,cats] of Object.entries(GROUPS)){const items=shown.filter(r=>cats.includes(r.categoria));if(items.length){gLabels.push(g);gVals.push(parseFloat((100*sum(items)/total).toFixed(2)));}}
+  const total=sum(overview)||1;
+  for(const[g,cats] of Object.entries(GROUPS)){const items=overview.filter(r=>cats.includes(r.categoria));if(items.length){gLabels.push(g);gVals.push(parseFloat((100*sum(items)/total).toFixed(2)));}}
+  const fixed=overview.filter(r=>r.categoria==='Custos Fixos');
+  if(fixed.length){gLabels.push('Custos Fixos');gVals.push(Number((100*sum(fixed)/total).toFixed(2)));}
   cGroups.data.labels=gLabels;cGroups.data.datasets[0].data=gVals;cGroups.update('none');
 
   // Origins
-  const origMap=groupBy(shown,r=>r.origem);
+  const origMap=groupBy(overview,r=>r.origem);
   const origSorted=Object.entries(origMap).sort((a,b)=>sum(b[1])-sum(a[1])).slice(0,8);
   cOrigins.data.labels=origSorted.map(([k])=>k);
   cOrigins.data.datasets[0].data=origSorted.map(([,rs])=>sum(rs));
@@ -449,12 +463,15 @@ function updateCharts(){
   cOrigins.update('none');
 
   // Monthly
-  const months=[...new Set(shown.map(mkey))].sort();
+  const months=[...new Set(overview.map(mkey))].sort();
   const gar=months.map(m=>sum(shown.filter(r=>mkey(r)===m&&r.atendimento==='Garantia')));
   const fora=months.map(m=>sum(shown.filter(r=>mkey(r)===m&&r.atendimento==='Fora de Garantia')));
   cMonthly.data.labels=months.map(fmtMonth);
   cMonthly.data.datasets[0].data=gar;
   cMonthly.data.datasets[1].data=fora;
+  const fixedMonthly=months.map(m=>sum(fixed.filter(r=>mkey(r)===m)));
+  cMonthly.data.datasets=cMonthly.data.datasets.slice(0,2);
+  if(fixed.length)cMonthly.data.datasets.push({label:'Custos Fixos',data:fixedMonthly,backgroundColor:'#64748bcc',borderRadius:4});
   cMonthly.update('none');
 
   // Categories
@@ -522,7 +539,7 @@ function updateFixedCosts(){
 }
 
 function render(){
-  const total=sum(shown);
+  const total=sum(shown)+sum(fixedSummaryRows());
   const guar=sum(shown.filter(r=>r.atendimento==='Garantia'));
   const fora=sum(shown.filter(r=>r.atendimento==='Fora de Garantia'));
   $('#kpiTotal').textContent=brl(total).replace('R$ ','').replace('R$ ','');
