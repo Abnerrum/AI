@@ -680,9 +680,6 @@ def conferir_locacao_localiza_fora_garantia():
             func.upper(Despesa.origem) == "LOCALIZA",
             Despesa.data >= date(2026, 9, 1), Despesa.data < date(2026, 12, 1)
         )).all()
-        for row in rows:
-            if normalized(row.categoria) == "locacao":
-                print(f"LOCALIZA_AUDIT: pk={row.pk} data={row.data} valor={row.valor_centavos} placa={row.placa} atendimento={row.atendimento} descricao={row.descricao[:350]}", flush=True)
         for (month, plate), amount in expected.items():
             matches = [r for r in rows if r.data.month == month
                        and normalized(r.categoria) == "locacao"
@@ -772,10 +769,44 @@ def records(request: Request):
             match = re.search(r"(\d{4})$", x.placa or "")
             return titulares_cartoes.get(match.group(1), "") if match else ""
 
-        return {"registros": [serialize_expense(
-            x, identificacoes.get(x.pk), pessoas_fonte.get(x.id_origem),
-            titular_correspondente(x)) for x in records],
-                "total": len(records),
+        registros = []
+        # Rateio comprovado pelas imagens: mantém a fatura original no banco,
+        # mas apresenta os dois veículos FG separadamente, sem duplicar o total.
+        rateios = {
+            (9, "3695303"): (4864882, 337000, 399800),
+            (10, "3784565"): (4896002, 351235, 416685),
+            (11, "3873083"): (4896002, 351235, 416685),
+        }
+        for x in records:
+            item = serialize_expense(x, identificacoes.get(x.pk),
+                                     pessoas_fonte.get(x.id_origem), titular_correspondente(x))
+            match = re.search(r"\bAFMTZ\s+(\d+)\b", (x.descricao or "").upper())
+            rateio = rateios.get((x.data.month, match.group(1))) if match else None
+            if (rateio and normalized(x.origem) == "localiza"
+                and normalized(x.categoria) == "locacao"
+                and x.data.year == 2026 and x.valor_centavos == rateio[0]
+                and all(p in (x.placa or "").upper() for p in ("TEU2C47", "TXI5B84"))):
+                total, saveiro, fiorino = rateio
+                item["valor"] = (total - saveiro - fiorino) / 100
+                item["placa"] = ",".join(p.strip() for p in x.placa.split(",")
+                                         if p.strip().upper() not in ("TEU2C47", "TXI5B84"))
+                item["descricao"] = re.sub(r";?\s*TEU2C47\s*\([^)]*\);?\s*TXI5B84\s*\([^)]*\)\.?","", item["descricao"])
+                item["descricao"] = item["descricao"].replace("12 veículos", "10 veículos") + " | Saldo da fatura após rateio FG."
+                registros.append(item)
+                for n, (plate, model, amount) in enumerate([
+                    ("TEU2C47", "Saveiro Robust 1.6", saveiro),
+                    ("TXI5B84", "Fiorino Endurance 1.3", fiorino),
+                ], 1):
+                    child = dict(item)
+                    child.update(pk=-(x.pk * 10 + n), placa=plate,
+                                 atendimento="Fora de Garantia", valor=amount / 100,
+                                 descricao=f"Locação {model} | {plate} | AFMTZ {match.group(1)} | {x.data.month:02d}/2026 | Rateio conforme imagem da fatura",
+                                 id=f"RATEIO-{match.group(1)}-{plate}")
+                    registros.append(child)
+            else:
+                registros.append(item)
+        return {"registros": registros,
+                "total": len(registros),
                 "storage_ready": not (os.environ.get("COOKIE_SECURE") == "1" and engine.dialect.name == "sqlite")}
 
 
