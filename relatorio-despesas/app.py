@@ -470,12 +470,37 @@ def corrigir_locacao_fora_garantia():
                 row.atendimento = "Fora de Garantia"
 
 
+def classificacao_alimentacao(x):
+    if normalized(x.categoria) != "alimentacao" or normalized(x.origem) != "clara":
+        return None
+    match = re.search(r"(\d{4})\s*$", x.placa or "")
+    if not match:
+        return None
+    return "Fora de Garantia" if match.group(1) in {"9281", "1042", "8410", "2236"} else "Garantia"
+
+
+@app.on_event("startup")
+def corrigir_alimentacao_cartoes_reyner():
+    with SessionLocal.begin() as db:
+        rows = db.scalars(select(Despesa).where(
+            Despesa.data >= date(2026, 9, 1), Despesa.data < date(2026, 12, 1),
+            func.upper(Despesa.origem) == "CLARA"
+        )).all()
+        changed = 0
+        for row in rows:
+            classification = classificacao_alimentacao(row)
+            if classification and row.atendimento != classification:
+                row.atendimento = classification
+                changed += 1
+        print(f"ALIMENTACAO_CARTOES_REYNER: corrigidos={changed}", flush=True)
+
+
 def serialize_expense(x, identificacao=None, pessoa_fonte=None, titular_por_cartao=""):
     titular_direto = pessoa_fonte.titular_cartao if pessoa_fonte else ""
     titular = titular_direto or titular_por_cartao
     vinculo = "transacao" if titular_direto else ("cartao" if titular_por_cartao else "")
     return {"pk": x.pk, "data": x.data.isoformat(), "categoria": x.categoria,
-            "descricao": x.descricao, "placa": x.placa, "atendimento": "Fora de Garantia" if locacao_fora_garantia(x) else x.atendimento,
+            "descricao": x.descricao, "placa": x.placa, "atendimento": classificacao_alimentacao(x) or ("Fora de Garantia" if locacao_fora_garantia(x) else x.atendimento),
             "origem": x.origem, "fornecedor": x.fornecedor,
             "valor": x.valor_centavos / 100, "situacao": x.situacao, "id": x.id_origem,
             "responsavel_uso": identificacao.responsavel if identificacao else "",
