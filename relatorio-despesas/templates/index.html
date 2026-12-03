@@ -168,8 +168,8 @@ html[data-theme="light"] #identForm textarea{background:#fff;border-color:#c6d6e
 .person-edit:hover{background:#18335a}
 html[data-theme="light"] .person-name{color:#2058a6}
 .manual-observation{display:block;margin-top:6px;padding:5px 7px;border-left:2px solid #729ad0;color:var(--text);font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
-.fixed-only #btnGarantia,.fixed-only #btnFora,.fixed-only #monthlyCard,.fixed-only #detailCard{display:none!important}
-.fixed-only .kpi-row{grid-template-columns:220px 1fr auto}
+.fixed-only #monthlyCard,.fixed-only #detailCard{display:none!important}
+
 .fixed-only .cols3{grid-template-columns:1fr 1fr}
 @media(max-width:900px){.fixed-only .kpi-row,.fixed-only .cols3{grid-template-columns:1fr}}
 .competencia-grid{border-collapse:collapse;border:1px solid var(--border);font-variant-numeric:tabular-nums}
@@ -505,11 +505,7 @@ function apply(){
   const f=getF();
   const fixedOnly=f.origin==='CUSTOS FIXOS';
   $('.dash').classList.toggle('fixed-only',fixedOnly);
-  if(fixedOnly){
-    _segFilter='';
-    $('#btnGarantia').classList.remove('active');
-    $('#btnFora').classList.remove('active');
-  }
+
   const invalid=f.startDate&&f.endDate&&f.startDate>f.endDate;
   $('#dateError').hidden=!invalid;
   $('#dateError').textContent=invalid?'A data final deve ser igual ou posterior à inicial.':'';
