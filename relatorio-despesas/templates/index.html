@@ -382,6 +382,8 @@ html[data-theme="light"] .person-name{color:#2058a6}
 </div></dialog>
 
 <!-- Manual entry modal -->
+<dialog id="editExpenseDialog" class="modal"><div class="modal-inner"><div class="modal-hdr"><div><h2>Editar lançamento completo</h2><p>A correção fica salva no banco, sem alterar a fonte original.</p></div><button type="button" class="modal-close" data-close="editExpenseDialog">×</button></div><form id="editExpenseForm"><div class="form-grid"><div><label for="edit_data">Data</label><input id="edit_data" name="data" type="date"  required></div><div><label for="edit_valor">Valor (R$)</label><input id="edit_valor" name="valor" type="number" step="0.01" required></div><div><label for="edit_categoria">Categoria</label><input id="edit_categoria" name="categoria" type="text"  required></div><div><label for="edit_atendimento">Tipo de atendimento</label><select id="edit_atendimento" name="atendimento"><option value="Garantia">Garantia</option><option value="Fora de Garantia">Fora de Garantia</option><option value="Não informado">Não informado</option><option value="Não se aplica">Não se aplica</option><option value="Não classificado">Não classificado</option><option value="">Em branco</option></select></div><div class="wide"><label for="edit_descricao">Descrição</label><input id="edit_descricao" name="descricao" type="text"  required></div><div><label for="edit_origem">Origem</label><input id="edit_origem" name="origem" type="text"  required></div><div><label for="edit_placa">Placa / cartão</label><input id="edit_placa" name="placa" type="text"  ></div><div><label for="edit_situacao">Situação</label><input id="edit_situacao" name="situacao" type="text"  ></div><div><label for="edit_fornecedor">Fornecedor</label><input id="edit_fornecedor" name="fornecedor" type="text"  ></div><div><label for="edit_responsavel_uso">Responsável pelo uso</label><input id="edit_responsavel_uso" name="responsavel_uso" type="text"  ></div><div><label for="edit_material_utilizado">Material utilizado</label><input id="edit_material_utilizado" name="material_utilizado" type="text"  ></div><div><label for="edit_referencia_os">Ordem de serviço</label><input id="edit_referencia_os" name="referencia_os" type="text"  ></div><div class="wide"><label for="edit_observacoes_identificacao">Observações</label><input id="edit_observacoes_identificacao" name="observacoes_identificacao" type="text"  ></div></div><button id="editExpenseSave" type="submit" class="modal-btn">Salvar alterações</button></form></div></dialog>
+
 <dialog id="manualDialog" class="modal"><div class="modal-inner">
   <div class="modal-hdr"><div><h2>Adicionar despesa</h2><p>Cadastre um lançamento individual diretamente no sistema.</p></div><button type="button" class="modal-close" data-close="manualDialog">×</button></div>
   <form id="manualForm"><div class="form-grid">
@@ -609,7 +611,7 @@ function renderTable(){
         ${['Alimentação','Material de OS'].includes(r.categoria)?`<button class="person-edit" type="button" data-ident-pk="${r.pk}" aria-label="Editar identificação de ${esc(r.descricao)}">Editar</button>`:''}
       </div>
     </td>
-    <td>${esc(r.origem)||'—'}${r.origem==='MANUAL'?'<span class="badge-manual">MANUAL</span>':''}</td>
+    <td>${esc(r.origem)||'—'}${r.origem==='MANUAL'?'<span class="badge-manual">MANUAL</span>':''} <button type="button" class="person-edit" data-expense-key="${esc(expenseKey(r))}">Editar dados</button></td>
     <td>${brl(r.valor)}</td>
   </tr>`).join(''):'<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--muted)">Nenhum lançamento encontrado.</td></tr>';
   $('#detailCount').textContent=num(sorted.length)+' de '+num(shown.length)+' registros';
@@ -720,7 +722,7 @@ $('#identForm').addEventListener('submit',async e=>{
       const expected=rCategoryField(key)?String(payload[key]||'').trim():'';
       if(String(saved[key]||'')!==expected)throw new Error('Não foi possível confirmar a gravação de '+key+'.');
     }
-    load(result.registros,true);
+    load(result.registros,true,result.edicoes||{});
     closeDlg('identDialog');
     notification('Identificação salva e conferida no banco.');
   }catch(err){notification(err.message,'error')}
@@ -766,8 +768,9 @@ function separarFaturasLocaliza(r){
   return items.map((item,i)=>({...r,...item,id:String(r.id||r.pk)+':item:'+(i+1),fatura_original:ref}));
 }
 
-function load(data,live){
-  all=(data||[]).map(r=>({...r,valor:Number(r.valor)||0,data:String(r.data||'').slice(0,10)})).filter(r=>r.data&&r.categoria).flatMap(separarFaturasLocaliza);
+function expenseKey(r){return String(r.pk)+':'+String(r.id??'')}
+function load(data,live,edicoes={}){
+  all=(data||[]).map(r=>({...r,valor:Number(r.valor)||0,data:String(r.data||'').slice(0,10)})).filter(r=>r.data&&r.categoria).flatMap(separarFaturasLocaliza).map(r=>({...r,...(edicoes[expenseKey(r)]||{})}));
   resetOptions();
   $('#statusBar').textContent=(live?'Banco conectado':'Dados carregados')+' · '+num(all.length)+' registros';
   apply();
@@ -791,7 +794,7 @@ async function reload(){
   try{
     const result=await reqJSON('/api/records');
     const ready=result.storage_ready;
-    load(result.registros||[],true);
+    load(result.registros||[],true,result.edicoes||{});
     if(!ready){
       $('#statusBar').textContent='Banco não configurado — conecte PostgreSQL.';
       for(const id of['importButton','sheetsButton','manualButton'])$('#'+id)&&($('#'+id).disabled=true);
@@ -908,6 +911,33 @@ $('#importForm').addEventListener('submit',async e=>{
   finally{btn.disabled=false;btn.textContent='Importar para o banco';}
 });
 
+let editingExpense=null;
+$('#detailTable tbody').addEventListener('click',event=>{
+  const btn=event.target.closest('[data-expense-key]');
+  if(!btn)return;
+  editingExpense=all.find(r=>expenseKey(r)===btn.dataset.expenseKey);
+  if(!editingExpense)return;
+  for(const el of $('#editExpenseForm').elements){
+    if(el.name)el.value=editingExpense[el.name]??'';
+  }
+  showDlg('editExpenseDialog');
+});
+$('#editExpenseForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!editingExpense)return;
+  const btn=$('#editExpenseSave');
+  const payload={...Object.fromEntries(new FormData(e.currentTarget).entries()),pk:editingExpense.pk,id:editingExpense.id??''};
+  btn.disabled=true;
+  try{
+    await reqJSON('/api/edicoes-despesa',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const result=await reqJSON('/api/records');
+    if(!result.edicoes?.[expenseKey(editingExpense)])throw new Error('Não foi possível confirmar o salvamento.');
+    load(result.registros||[],true,result.edicoes);
+    closeDlg('editExpenseDialog');
+    notification('Alterações salvas e conferidas no banco.');
+  }catch(err){notification(err.message,'error')}
+  finally{btn.disabled=false;}
+});
 $('#manualForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const payload=Object.fromEntries(new FormData(e.currentTarget).entries());
