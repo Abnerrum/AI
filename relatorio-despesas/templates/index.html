@@ -180,6 +180,7 @@ html[data-theme="light"] .person-name{color:#2058a6}
 .competencia-grid tbody td:nth-last-child(2){font-weight:700}
 .competencia-grid tbody tr:last-child{background:#173153}
 .competencia-grid tbody tr:last-child td{font-weight:800;color:#fff;border-top:2px solid #537da8}
+.dash:not(.fixed-only) #competenciaCard{display:none!important}
 </style>
 </head>
 <body>
@@ -260,7 +261,7 @@ html[data-theme="light"] .person-name{color:#2058a6}
   </div>
 
 
-  <div class="card">
+  <div class="card" id="competenciaCard">
     <div class="card-title" style="margin-top:18px">Despesas por conta × competência</div>
     <div style="overflow-x:auto"><table class="competencia-grid" style="width:100%;min-width:650px">
       <thead><tr><th>Conta / categoria</th><th>Set/2026</th><th>Out/2026</th><th>Nov/2026</th><th>Acumulado</th><th>% do total de despesas</th></tr></thead>
@@ -497,6 +498,7 @@ function apply(){
     const m=mkey(r);
     if(f.year&&!m.startsWith(f.year))return false;
     if(f.category&&r.categoria!==f.category)return false;
+    if(!fixedOnly&&r.origem==='CUSTOS FIXOS')return false;
     if(f.origin&&r.origem!==f.origin)return false;
     if(f.plate&&r.placa!==f.plate)return false;
     if(f.startMonth&&m<f.startMonth)return false;
