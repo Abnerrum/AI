@@ -517,7 +517,7 @@ function apply(){
     if(f.year&&!m.startsWith(f.year))return false;
     if(f.category&&r.categoria!==f.category)return false;
     if(!fixedOnly&&r.origem==='CUSTOS FIXOS')return false;
-    if(f.origin&&r.origem!==f.origin)return false;
+    if(!fixedOnly&&f.origin&&r.origem!==f.origin)return false;
     if(f.plate&&r.placa!==f.plate)return false;
     if(f.startMonth&&m<f.startMonth)return false;
     if(f.endMonth&&m>f.endMonth)return false;
