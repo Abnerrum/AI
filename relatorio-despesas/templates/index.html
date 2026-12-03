@@ -249,8 +249,6 @@ html[data-theme="light"] .person-name{color:#2058a6}
 
 
   <div class="card">
-    <div class="card-title">Despesas administrativas e de pessoal (R$) — sem classificação de garantia</div>
-    <canvas id="chartFixedCosts" height="130"></canvas>
     <div class="card-title" style="margin-top:18px">Despesas por conta × competência</div>
     <div style="overflow-x:auto"><table style="width:100%;min-width:650px">
       <thead><tr><th>Conta / categoria</th><th>Set/2026</th><th>Out/2026</th><th>Nov/2026</th><th>Acumulado</th><th>% do total de despesas</th></tr></thead>
@@ -391,7 +389,7 @@ const num=v=>new Intl.NumberFormat('pt-BR').format(v);
 const mFmt=new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'});
 const fmtMonth=m=>{const[y,mo]=m.split('-').map(Number);return mFmt.format(new Date(Date.UTC(y,mo-1,1))).replace('.','')}
 const fmtDate=d=>d?d.split('-').reverse().join('/'):''
-const CAT_COLORS={'Locação':'#2563eb','Combustível':'#f97316','Alimentação':'#eab308','Manutenção':'#22c55e','Infrações':'#ef4444','Hospedagem':'#8b5cf6','Pedágio':'#06b6d4','Material de OS':'#14b8a6','Rastreamento':'#64748b'};
+const CAT_COLORS={'Locação':'#2563eb','Combustível':'#f97316','Alimentação':'#eab308','Manutenção':'#22c55e','Infrações':'#ef4444','Hospedagem':'#8b5cf6','Pedágio':'#06b6d4','Material de OS':'#14b8a6','Rastreamento':'#64748b','Folha':'#dc2626','Premiação':'#9333ea','Vale Transporte':'#0891b2','Vale Alimentação':'#ca8a04','Energia':'#ea580c','Água':'#0284c7','Telefone':'#db2777','Internet':'#059669'};
 const GROUPS={'Frotas':['Locação','Combustível','Manutenção','Infrações','Pedágio','Rastreamento'],'Viagens':['Alimentação','Hospedagem'],'Material':['Material','Materiais','Ferramentas','Material de OS'],'Pessoal':['Folha','Premiação','Vale Transporte','Vale Alimentação'],'Administrativo':['Energia','Água','Telefone','Internet']};
 
 Chart.defaults.color='#7a90b0';
@@ -492,19 +490,14 @@ function apply(){
   render();
 }
 
-let cFixedCosts;
 function updateFixedCosts(){
-  const rows=shown.filter(r=>r.origem==='CUSTOS FIXOS');
+  const rows=shown;
   const entries=Object.entries(groupBy(rows,r=>r.categoria)).sort((a,b)=>sum(b[1])-sum(a[1]));
   const months=['2026-09','2026-10','2026-11'];
   const total=sum(shown);
   const pct=n=>total?(100*n/total).toFixed(1).replace('.',',')+'%':'0,0%';
   function line(name,rs){return '<tr><td>'+esc(name)+'</td>'+months.map(m=>'<td>'+brl(sum(rs.filter(r=>mkey(r)===m)))+'</td>').join('')+'<td>'+brl(sum(rs))+'</td><td>'+pct(sum(rs))+'</td></tr>'}
-  $('#fixedCostRows').innerHTML=entries.map(([name,rs])=>line(name,rs)).join('')+line('TOTAL CUSTOS FIXOS',rows);
-  if(!cFixedCosts)cFixedCosts=mkChart('chartFixedCosts',{type:'bar',data:{labels:[],datasets:[{data:[],backgroundColor:'#ef4444',borderRadius:4}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>brl(c.raw)+' · '+pct(c.raw)}}},scales:{y:{beginAtZero:true,ticks:{callback:v=>brl(v)}}}}});
-  cFixedCosts.data.labels=entries.map(([name])=>name);
-  cFixedCosts.data.datasets[0].data=entries.map(([,rs])=>sum(rs));
-  cFixedCosts.update('none');
+  $('#fixedCostRows').innerHTML=entries.map(([name,rs])=>line(name,rs)).join('')+line('TOTAL GERAL',rows);
 }
 
 function render(){
