@@ -680,6 +680,9 @@ def conferir_locacao_localiza_fora_garantia():
             func.upper(Despesa.origem) == "LOCALIZA",
             Despesa.data >= date(2026, 9, 1), Despesa.data < date(2026, 12, 1)
         )).all()
+        for row in rows:
+            if normalized(row.categoria) == "locacao":
+                print(f"LOCALIZA_AUDIT: pk={row.pk} data={row.data} valor={row.valor_centavos} placa={row.placa} atendimento={row.atendimento} descricao={row.descricao[:350]}", flush=True)
         for (month, plate), amount in expected.items():
             matches = [r for r in rows if r.data.month == month
                        and normalized(r.categoria) == "locacao"
