@@ -780,6 +780,53 @@ def importar_custos_fg_imagem_20261203():
                     row.atendimento = "Não se aplica"
 
 
+@app.on_event("startup")
+def importar_pedagio_veloe_novembro():
+    raw = os.environ.get("NUCLEO_PEDAGIO_202611_CSV", "")
+    if not raw:
+        return
+    entries = [(ref, plate, int(day), int(amount)) for ref, plate, day, amount
+               in (line.split() for line in raw.strip().splitlines())]
+    if len(entries) != 92 or len({r[0] for r in entries}) != 92 or sum(r[3] for r in entries) != 83135:
+        raise ValueError("Extrato de pedágio não confere.")
+    fg = {"TEU2C47", "TXI5B84"}
+    with SessionLocal.begin() as db:
+        rows = db.scalars(select(Despesa).where(
+            Despesa.data >= date(2026, 11, 1), Despesa.data < date(2026, 12, 1)
+        )).all()
+        existing = [r for r in rows if normalized(r.categoria) == "pedagio" and "veloe" in normalized(r.origem)]
+        added = skipped = 0
+        # Não insere se houver despesas anteriores sem ID que possam representar o mesmo extrato.
+        refs = {r.id_origem: r for r in existing}
+        for ref, plate, day, amount in entries:
+            d = date(2026, 11, day)
+            found = refs.get(ref) or refs.get("VELOE:" + ref)
+            if found is None:
+                matches = [r for r in existing if ref in (r.id_origem or "") or ref in (r.descricao or "")]
+                found = matches[0] if len(matches) == 1 else None
+            if found is not None:
+                found.atendimento = "Fora de Garantia" if plate in fg else "Garantia"
+                skipped += 1
+                continue
+            ambiguous = any(r.data == d and r.valor_centavos == amount and
+                            (r.placa or "").strip().upper() == plate and
+                            not (r.id_origem or "").startswith("VELOE:") for r in existing)
+            if ambiguous:
+                skipped += 1
+                continue
+            key = hashlib.sha256(("VELOE:" + ref).encode()).hexdigest()
+            if db.scalar(select(Despesa.pk).where(Despesa.chave == key)):
+                skipped += 1
+                continue
+            db.add(Despesa(chave=key, data=d, categoria="Pedágio",
+                descricao=("Estorno de pedágio" if amount < 0 else "Pedágio") + " — VELOE — transação " + ref,
+                placa=plate, atendimento="Fora de Garantia" if plate in fg else "Garantia",
+                origem="PORTAL VELOEGO", fornecedor="VELOE", valor_centavos=amount,
+                situacao="Extrato VELOE", id_origem="VELOE:"+ref))
+            added += 1
+        print(f"PEDAGIO_VELOE_202611: inseridos={added} existentes_ou_ambiguos={skipped}", flush=True)
+
+
 @app.get("/health")
 def health():
     try:
