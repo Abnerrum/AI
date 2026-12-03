@@ -453,12 +453,28 @@ def count_records():
         return db.scalar(select(func.count(Despesa.pk))) or 0
 
 
+def locacao_fora_garantia(x):
+    return (normalized(x.categoria) == "locacao"
+            and re.sub(r"[^A-Z0-9]", "", (x.placa or "").upper()) in {"TEU2C47", "TXI5B84"})
+
+
+@app.on_event("startup")
+def corrigir_locacao_fora_garantia():
+    with SessionLocal.begin() as db:
+        rows = db.scalars(select(Despesa).where(
+            Despesa.data >= date(2026, 9, 1), Despesa.data < date(2026, 12, 1)
+        )).all()
+        for row in rows:
+            if locacao_fora_garantia(row):
+                row.atendimento = "Fora de Garantia"
+
+
 def serialize_expense(x, identificacao=None, pessoa_fonte=None, titular_por_cartao=""):
     titular_direto = pessoa_fonte.titular_cartao if pessoa_fonte else ""
     titular = titular_direto or titular_por_cartao
     vinculo = "transacao" if titular_direto else ("cartao" if titular_por_cartao else "")
     return {"pk": x.pk, "data": x.data.isoformat(), "categoria": x.categoria,
-            "descricao": x.descricao, "placa": x.placa, "atendimento": x.atendimento,
+            "descricao": x.descricao, "placa": x.placa, "atendimento": "Fora de Garantia" if locacao_fora_garantia(x) else x.atendimento,
             "origem": x.origem, "fornecedor": x.fornecedor,
             "valor": x.valor_centavos / 100, "situacao": x.situacao, "id": x.id_origem,
             "responsavel_uso": identificacao.responsavel if identificacao else "",
