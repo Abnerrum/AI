@@ -713,11 +713,11 @@ def importar_custos_fg_imagem_20261203():
                 if row is None:
                     db.add(Despesa(chave=chave, data=date(2026, mes + 1, 1)-timedelta(days=1),
                         categoria=categoria, descricao=f"{categoria} — competência {mes:02d}/2026 — tabela fornecida",
-                        placa="", atendimento="Fora de Garantia", origem="CUSTOS FIXOS",
+                        placa="", atendimento="Não se aplica", origem="CUSTOS FIXOS",
                         fornecedor="", valor_centavos=valor, situacao="Informado por imagem", id_origem=ref))
                 else:
                     row.valor_centavos = valor
-                    row.atendimento = "Fora de Garantia"
+                    row.atendimento = "Não se aplica"
 
 
 @app.get("/health")
