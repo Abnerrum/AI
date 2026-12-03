@@ -520,8 +520,13 @@ def serialize_expense(x, identificacao=None, pessoa_fonte=None, titular_por_cart
     titular_direto = pessoa_fonte.titular_cartao if pessoa_fonte else ""
     titular = titular_direto or titular_por_cartao
     vinculo = "transacao" if titular_direto else ("cartao" if titular_por_cartao else "")
+    material_reyner = (normalized(x.categoria) == "material_de_os"
+                       and normalized(x.origem) == "clara"
+                       and (re.search(r"\breyner\b", normalized(titular).replace("_", " "))
+                            or re.search(r"(?:^|\D)(9281|1042|8410|2236)\s*$", x.placa or "")))
+
     return {"pk": x.pk, "data": x.data.isoformat(), "categoria": "Manutenção" if manutencao_localiza_tey9f33(x) else x.categoria,
-            "descricao": x.descricao, "placa": x.placa, "atendimento": "Garantia" if manutencao_localiza_tey9f33(x) else (classificacao_alimentacao(x) or ("Fora de Garantia" if locacao_fora_garantia(x) else x.atendimento)),
+            "descricao": x.descricao, "placa": x.placa, "atendimento": "Fora de Garantia" if material_reyner else ("Garantia" if manutencao_localiza_tey9f33(x) else (classificacao_alimentacao(x) or ("Fora de Garantia" if locacao_fora_garantia(x) else x.atendimento))),
             "origem": x.origem, "fornecedor": x.fornecedor,
             "valor": x.valor_centavos / 100, "situacao": x.situacao, "id": x.id_origem,
             "responsavel_uso": identificacao.responsavel if identificacao else "",
@@ -651,7 +656,9 @@ def classificar_lotes_novembro_20261130():
                         classification = "Garantia"
                 elif stored.categoria == "Material de OS":
                     # Regra específica para materiais: somente Reyner Machado é fora de garantia.
-                    if plate in ("0689", "9281"):
+                    if plate in ("9281", "1042", "8410", "2236"):
+                        classification = "Fora de Garantia"
+                    elif plate == "0689":
                         classification = "Garantia"
                 else:
                     # Não presumir classificação de uma transação a partir de um único histórico.
