@@ -1,4 +1,26 @@
-# Assistente Web com ChatGPT — versao corrigida
+# IA da DAY
+
+## Agente no Docker com login pessoal do Claude
+
+Na pasta `IA da DAY`, inicie o serviço e abra o login oficial da Anthropic:
+
+```sh
+docker compose up -d --build ia-day-agente
+docker compose exec ia-day-agente claude auth login --claudeai
+```
+
+Abra no navegador o endereço indicado pelo Claude e conclua a autorização. Se ele solicitar um código, digite-o no terminal da mesma sessão. Depois confira a conta e abra o agente:
+
+```sh
+docker compose exec ia-day-agente claude auth status
+docker compose exec ia-day-agente claude
+```
+
+O agente começa em `/opt/ia-da-day`, onde pode consultar o código Python, o arquivo `CLAUDE.md` e as rotinas em `.claude/skills`. Para criar um arquivo que sobreviva à recriação do contêiner, peça para salvá-lo em `/home/node/trabalho`. O volume `claude_pessoal` guarda esses arquivos e a sessão da conta. Para desconectar a conta, execute `docker compose exec ia-day-agente claude auth logout`.
+
+Esse login é para uso individual no terminal. O endereço `/ia-day` do Compose serve o HTML do painel. As rotinas que controlam o Chrome já aberto no seu computador usam o modo local do Windows descrito abaixo.
+
+## Assistente local com comandos JSON
 
 Automacao local em Python com comandos JSON copiados do **site do ChatGPT**, sem API. O ChatGPT nao acessa o computador automaticamente e nao existe interpretacao livre de linguagem natural no programa: ele executa as acoes JSON documentadas.
 

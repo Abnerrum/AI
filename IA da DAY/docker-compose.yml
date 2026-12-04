@@ -36,3 +36,17 @@ services:
       - "traefik.http.middlewares.ia-day-painel-strip.stripprefix.prefixes=/ia-day"
       - "traefik.http.routers.ia-day-painel.middlewares=ia-day-painel-strip"
       - "traefik.http.services.ia-day-painel.loadbalancer.server.port=80"
+
+  ia-day-agente:
+    build:
+      context: .
+      dockerfile: Dockerfile.agente
+    init: true
+    restart: unless-stopped
+    labels:
+      traefik.enable: "false"
+    volumes:
+      - claude_pessoal:/home/node
+
+volumes:
+  claude_pessoal:
