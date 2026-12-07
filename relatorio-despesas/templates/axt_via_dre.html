@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXT VIA | DRE</title>
+<style>
+:root{font:15px system-ui;color:#183451;background:#eff3f9}
+*{box-sizing:border-box}body{margin:0}header,main{padding:18px max(16px,3vw)}header{background:white;border-bottom:1px solid #dae3ef}h1,h2,p{margin:0}h1{font-size:23px;color:#174eab}h2{font-size:17px;margin-bottom:14px}small{color:#53677f}main{display:grid;gap:14px}.card{background:white;border:1px solid #d5dfeb;border-radius:12px;padding:16px;min-width:0}
+.filters,.summary{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.filters label{display:grid;gap:5px;font-size:13px;font-weight:650}select,button{font:inherit;background:#fff;border:1px solid #bacbdf;border-radius:7px;padding:8px;color:inherit;max-width:100%}button{cursor:pointer;background:#eef4fc}.summary>div{flex:1;min-width:150px}.summary strong{display:block;font-size:clamp(20px,3vw,29px);margin-top:3px}.negative{color:#a02731}.positive{color:#16664f}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px 11px;border:1px solid #d5dfeb;white-space:nowrap;text-align:right}th:first-child{text-align:left}thead{background:#e4edf9}tbody tr:nth-child(even){background:#f3f6fa}tbody th{font-weight:500}tbody tr.block{background:#173153;color:white;font-weight:700}tbody tr.block th{font-weight:700}tbody tr.group{background:#eaf0f8;font-weight:650}tbody tr.item th{padding-left:24px}tfoot{background:#173153;color:white;font-weight:750}.legend{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:12px}.legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;background:#2374bd;margin-right:6px}.legend .expense::before{background:#b84450}
+.bars{display:flex;gap:10px;overflow-x:auto;text-align:center;padding-bottom:5px}.chart-month{flex:1 0 93px;min-width:0}.chart-value{display:block;min-height:20px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.chart-value.revenue{color:#19578e}.chart-value.expense{color:#a02731}.chart-month strong{display:block;margin-top:7px;font-size:13px}.chart-columns{display:flex;justify-content:center;gap:4px;height:240px;position:relative;background:repeating-linear-gradient(to bottom,#e8eef6 0 1px,transparent 1px 25%)}.chart-columns::after{content:'';position:absolute;top:50%;left:0;right:0;border-top:1px solid #657c98;pointer-events:none}.bar-slot{position:relative;width:clamp(12px,2.4vw,34px)}.column{position:absolute;left:0;width:100%;background:#2374bd;border-radius:3px 3px 0 0}.column.expense{background:#b84450}.column.below{border-radius:0 0 3px 3px}
+.hint{margin-top:10px;display:block}@media print{.filters,button{display:none}main,header{padding:8px}th,td{font-size:9px;padding:4px}body{background:white}}
+</style>
+<header><a href="/" style="display:inline-block;margin-bottom:10px;color:#174eab">← Voltar ao relatório Núcleo</a><h1>AXT VIA | DRE</h1><small>Janeiro a outubro de 2026 · DRE de 05/12/2026 · Aba Dinamica e linha 2.04.09.03 do print</small></header>
+<main>
+<section class="card filters" aria-label="Filtros">
+<label>Mês <select id="month"><option value="">Todos os meses</option></select></label>
+<label>Tipo <select id="type"><option value="">Receitas e despesas</option><option>Receita</option><option>Despesa</option></select></label>
+<label>Grupo da DRE <select id="group"></select></label>
+<label>Conta <select id="account"></select></label>
+<button id="clear">Limpar filtros</button>
+<button id="print">Imprimir / PDF</button>
+</section>
+<section class="card summary" aria-label="Totais do período">
+<div><small>Receitas</small><strong id="revenue"></strong></div>
+<div><small>Despesas</small><strong id="expense"></strong></div>
+<div><small>Resultado</small><strong id="balance"></strong></div>
+</section>
+<section class="card">
+<h2>Receitas e despesas por mês</h2>
+<div id="legend" class="legend"></div><div id="bars" class="bars"></div>
+</section>
+<section class="card">
+<h2>Receitas e despesas por conta × competência</h2>
+<div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
+<small class="hint">O filtro Tipo controla os blocos exibidos. O resultado considera receitas e despesas dos demais filtros.</small>
+</section>
+</main>
+<script>
+const data = {{ dre_data|tojson }};
+const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out'];
+const monthNames = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro'];
+const kinds = ['Receita','Despesa'];
+const $ = id => document.getElementById(id);
+const brl = n => (n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const sum = rows => rows.reduce((total,row)=>total+row[4],0);
+const esc = value => String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const distinct = (rows,index) => [...new Set(rows.map(row=>row[index]))];
+function rankedGroups(rows,index) {
+  return distinct(rows,index).map(key=>[key,rows.filter(row=>row[index]===key)])
+    .sort((a,b)=>Math.abs(sum(b[1]))-Math.abs(sum(a[1]))||a[0].localeCompare(b[0],'pt-BR'));
+}
+function options(id,items,empty) {
+  const select = $(id);
+  const previous = select.value;
+  select.innerHTML = '<option value="">'+empty+'</option>'
+    + items.map(([value,label])=>'<option value="'+esc(value)+'">'+esc(label)+'</option>').join('');
+  if(items.some(([value])=>String(value)===previous)) select.value = previous;
+}
+options('month',monthNames.map((name,i)=>[i+1,name+' de 2026']),'Todos os meses');
+function render() {
+  const month = Number($('month').value);
+  const columns = month ? [month] : months.map((_,i)=>i+1);
+  const period = data.filter(row=>!month||row[0]===month);
+  options('group',distinct(period,2).map(x=>[x,x]),'Todos os grupos');
+  const group = $('group').value;
+  const grouped = period.filter(row=>!group||row[2]===group);
+  options('account',distinct(grouped,3).map(x=>[x,x]),'Todas as contas');
+  const account = $('account').value;
+  const selected = grouped.filter(row=>!account||row[3]===account);
+  const type = $('type').value;
+  const visibleKinds = type ? [type] : kinds;
+  const revenue = selected.filter(row=>row[1]==='Receita');
+  const expense = selected.filter(row=>row[1]==='Despesa');
+  for(const [id,rows] of [['revenue',revenue],['expense',expense],['balance',selected]]) {
+    const amount=sum(rows);
+    $(id).textContent=brl(amount);
+    $(id).className=amount<0?'negative':amount>0?'positive':'';
+  }
+  function line(label,rows,role='') {
+    const amounts=[...columns.map(m=>sum(rows.filter(row=>row[0]===m))),sum(rows)];
+    return '<tr class="'+role+'"><th scope="row">'+esc(label)+'</th>'
+      +amounts.map(n=>'<td'+(n<0&&role!=='block'&&role!=='result'?' class="negative"':'')+'>'+brl(n)+'</td>').join('')+'</tr>';
+  }
+  $('head').innerHTML='<tr><th scope="col">Conta / grupo</th>'+columns.map(m=>'<th scope="col">'+months[m-1]+'/2026</th>').join('')+'<th scope="col">Acumulado</th></tr>';
+  $('rows').innerHTML=visibleKinds.map(kind=>{
+    const rows=kind==='Receita'?revenue:expense;
+    return line(kind==='Receita'?'RECEITAS':'DESPESAS',rows,'block')
+      +rankedGroups(rows,2).map(([group,detail])=>
+        line(group,detail,'group')+rankedGroups(detail,3)
+          .map(([name,items])=>line(name,items,'item')).join('')
+      ).join('');
+  }).join('');
+  $('foot').innerHTML=line('RESULTADO (RECEITAS − DESPESAS)',selected,'result');
+  const chart = columns.map(month => visibleKinds.map(kind =>
+    [kind, sum(selected.filter(row => row[0] === month && row[1] === kind))]
+  ));
+  const max = Math.max(1, ...chart.flat().map(([, value]) => Math.abs(value)));
+  $('legend').innerHTML = visibleKinds.map(kind =>
+    '<span class="' + (kind === 'Despesa' ? 'expense' : 'revenue') + '">' + kind + '</span>'
+  ).join('');
+  $('bars').innerHTML = chart.map((entries, index) => {
+    const monthLabel = months[columns[index] - 1];
+    const bars = entries.map(([kind, value]) => {
+      const height = Math.abs(value) / max * 50;
+      const style = 'height:' + height + '%;top:' + (value < 0 ? 50 : 50 - height) + '%';
+      const label = esc(monthLabel + ' · ' + kind + ' · ' + brl(value));
+      const color = kind === 'Despesa' ? 'expense' : 'revenue';
+      return '<div class="bar-slot" tabindex="0" role="img" aria-label="' + label + '" title="' + label
+        + '"><div class="column ' + color + (value < 0 ? ' below' : '') + '" style="' + style + '"></div></div>';
+    }).join('');
+    const revenue = entries.find(([kind])=>kind==='Receita');
+    const expense = entries.find(([kind])=>kind==='Despesa');
+    const label = (entry,kind) => entry
+      ? '<span class="chart-value '+kind+'">'+esc(brl(entry[1]))+'</span>'
+      : '';
+    return '<div class="chart-month">'+label(revenue,'revenue')+'<div class="chart-columns">'
+      +bars+'</div>'+label(expense,'expense')+'<strong>'+monthLabel+'</strong></div>';
+  }).join('');
+}
+for(const id of ['month','type','group','account']) $(id).addEventListener('change',render);
+$('clear').addEventListener('click',()=>{for(const id of ['month','type','group','account']) $(id).value=''; render();});
+$('print').addEventListener('click',()=>window.print());
+render();
+</script>
+</html>
