@@ -887,6 +887,16 @@ def dashboard(request: Request):
     })
 
 
+@app.get("/axt-via-dre", response_class=HTMLResponse)
+def axt_via_dre(request: Request):
+    if not authenticated(request):
+        return RedirectResponse("/login", status_code=303)
+    import json
+    with (ROOT / "dados" / "axt_via_dre.json").open(encoding="utf-8") as source:
+        dre_data = json.load(source)
+    return templates.TemplateResponse(request, "axt_via_dre.html", {"dre_data": dre_data})
+
+
 @app.get("/api/records")
 def records(request: Request):
     require_auth(request)
