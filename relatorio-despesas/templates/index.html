@@ -264,15 +264,6 @@ html[data-theme="light"] .person-name{color:#2058a6}
   </div>
 
 
-  <div class="card" id="competenciaCard">
-    <div class="card-title" style="margin-top:18px">Despesas por conta × competência</div>
-    <div style="overflow-x:auto"><table class="competencia-grid" style="width:100%;min-width:650px">
-      <thead><tr><th>Conta / categoria</th><th>Set/2026</th><th>Out/2026</th><th>Nov/2026</th><th>Acumulado</th><th>% do total de despesas</th></tr></thead>
-      <tbody id="fixedCostRows"></tbody>
-    </table></div>
-    <div style="font-size:11px;color:var(--muted);margin-top:8px">Percentual sobre despesas gerais do filtro; faturamento não informado.</div>
-  </div>
-
   <!-- Detail table -->
   <div class="card" id="detailCard">
     <div class="table-head">
@@ -407,7 +398,7 @@ const num=v=>new Intl.NumberFormat('pt-BR').format(v);
 const mFmt=new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'});
 const fmtMonth=m=>{const[y,mo]=m.split('-').map(Number);return mFmt.format(new Date(Date.UTC(y,mo-1,1))).replace('.','')}
 const fmtDate=d=>d?d.split('-').reverse().join('/'):''
-const CAT_COLORS={'Custos Fixos':'#64748b','Locação':'#2563eb','Combustível':'#f97316','Alimentação':'#eab308','Manutenção':'#22c55e','Infrações':'#ef4444','Hospedagem':'#8b5cf6','Pedágio':'#06b6d4','Material de OS':'#14b8a6','Rastreamento':'#64748b','Folha':'#dc2626','Premiação':'#9333ea','Vale Transporte':'#0891b2','Vale Alimentação':'#ca8a04','Energia':'#ea580c','Água':'#0284c7','Telefone':'#db2777','Internet':'#059669'};
+const CAT_COLORS={'Locação':'#2563eb','Combustível':'#f97316','Alimentação':'#eab308','Manutenção':'#22c55e','Infrações':'#ef4444','Hospedagem':'#8b5cf6','Pedágio':'#06b6d4','Material de OS':'#14b8a6','Rastreamento':'#64748b','Folha':'#dc2626','Premiação':'#9333ea','Vale Transporte':'#0891b2','Vale Alimentação':'#ca8a04','Energia':'#ea580c','Água':'#0284c7','Telefone':'#db2777','Internet':'#059669'};
 const GROUPS={'Frotas':['Locação','Combustível','Manutenção','Infrações','Pedágio','Rastreamento'],'Viagens':['Alimentação','Hospedagem'],'Material':['Material','Materiais','Ferramentas','Material de OS'],'Pessoal':['Folha','Premiação','Vale Transporte','Vale Alimentação'],'Administrativo':['Energia','Água','Telefone','Internet']};
 
 Chart.defaults.color='#7a90b0';
@@ -435,19 +426,8 @@ function groupBy(rs,fn){const o={};for(const r of rs){const k=fn(r)||'(não info
 function sum(rs){return rs.reduce((a,r)=>a+Number(r.valor||0),0)}
 function mkey(r){return String(r.data||'').slice(0,7)}
 
-function fixedSummaryRows(){
-  const f=getF();
-  if(f.origin||f.category||f.plate||_segFilter)return [];
-  return all.filter(r=>r.origem==='CUSTOS FIXOS' &&
-    (!f.year||mkey(r).startsWith(f.year)) &&
-    (!f.startMonth||mkey(r)>=f.startMonth) &&
-    (!f.endMonth||mkey(r)<=f.endMonth) &&
-    (!f.startDate||r.data>=f.startDate) &&
-    (!f.endDate||r.data<=f.endDate))
-    .map(r=>({...r,categoria:'Custos Fixos'}));
-}
 function updateCharts(){
-  const overview=[...shown,...fixedSummaryRows()];
+  const overview=shown;
   const catMap=groupBy(overview,r=>r.categoria);
   const catSorted=Object.entries(catMap).sort((a,b)=>sum(b[1])-sum(a[1]));
 
@@ -455,8 +435,6 @@ function updateCharts(){
   const gLabels=[],gVals=[];
   const total=sum(overview)||1;
   for(const[g,cats] of Object.entries(GROUPS)){const items=overview.filter(r=>cats.includes(r.categoria));if(items.length){gLabels.push(g);gVals.push(parseFloat((100*sum(items)/total).toFixed(2)));}}
-  const fixed=overview.filter(r=>r.categoria==='Custos Fixos');
-  if(fixed.length){gLabels.push('Custos Fixos');gVals.push(Number((100*sum(fixed)/total).toFixed(2)));}
   cGroups.data.labels=gLabels;cGroups.data.datasets[0].data=gVals;cGroups.update('none');
 
   // Origins
@@ -474,9 +452,6 @@ function updateCharts(){
   cMonthly.data.labels=months.map(fmtMonth);
   cMonthly.data.datasets[0].data=gar;
   cMonthly.data.datasets[1].data=fora;
-  const fixedMonthly=months.map(m=>sum(fixed.filter(r=>mkey(r)===m)));
-  cMonthly.data.datasets=cMonthly.data.datasets.slice(0,2);
-  if(fixed.length)cMonthly.data.datasets.push({label:'Custos Fixos',data:fixedMonthly,backgroundColor:'#64748bcc',borderRadius:4});
   cMonthly.update('none');
 
   // Categories
@@ -505,8 +480,6 @@ function getF(){return Object.fromEntries(['category','type','origin','plate','y
 
 function apply(){
   const f=getF();
-  const fixedOnly=f.origin==='CUSTOS FIXOS';
-  $('.dash').classList.toggle('fixed-only',fixedOnly);
 
   const invalid=f.startDate&&f.endDate&&f.startDate>f.endDate;
   $('#dateError').hidden=!invalid;
@@ -516,40 +489,20 @@ function apply(){
     const m=mkey(r);
     if(f.year&&!m.startsWith(f.year))return false;
     if(f.category&&r.categoria!==f.category)return false;
-    if(!fixedOnly&&r.origem==='CUSTOS FIXOS')return false;
-    if(!fixedOnly&&f.origin&&r.origem!==f.origin)return false;
+    if(f.origin&&r.origem!==f.origin)return false;
     if(f.plate&&r.placa!==f.plate)return false;
     if(f.startMonth&&m<f.startMonth)return false;
     if(f.endMonth&&m>f.endMonth)return false;
     if(f.startDate&&r.data<f.startDate)return false;
     if(f.endDate&&r.data>f.endDate)return false;
-    const includeFixedWithFora=fixedOnly&&_segFilter==='Fora de Garantia'&&r.origem==='CUSTOS FIXOS';
-    if(_segFilter&&r.atendimento!==_segFilter&&!includeFixedWithFora)return false;
+    if(_segFilter&&r.atendimento!==_segFilter)return false;
     return true;
   });
   render();
 }
 
-function updateFixedCosts(){
-  const rows=shown;
-  const months=['2026-09','2026-10','2026-11'];
-  const total=sum(rows);
-  const pct=n=>total?(100*n/total).toFixed(1).replace('.',',')+'%':'0,0%';
-  function line(name,rs,cls=''){return '<tr class="'+cls+'"><td>'+esc(name)+'</td>'+months.map(m=>'<td>'+brl(sum(rs.filter(r=>mkey(r)===m)))+'</td>').join('')+'<td>'+brl(sum(rs))+'</td><td>'+pct(sum(rs))+'</td></tr>'}
-  const groups=[
-    ['GARANTIA',rows.filter(r=>r.atendimento==='Garantia')],
-    ['FORA DE GARANTIA',rows.filter(r=>r.atendimento==='Fora de Garantia')],
-    ['CUSTOS FIXOS',rows.filter(r=>r.origem==='CUSTOS FIXOS'&&!['Garantia','Fora de Garantia'].includes(r.atendimento))],
-    ['OUTRAS DESPESAS SEM CLASSIFICAÇÃO',rows.filter(r=>r.origem!=='CUSTOS FIXOS'&&!['Garantia','Fora de Garantia'].includes(r.atendimento))]
-  ];
-  $('#fixedCostRows').innerHTML=groups.filter(([,rs],i)=>rs.length||i<3).map(([name,rs])=>{
-    const entries=Object.entries(groupBy(rs,r=>r.categoria)).sort((a,b)=>sum(b[1])-sum(a[1]));
-    return (name==='CUSTOS FIXOS'?'':line(name,rs,'competencia-subtotal'))+entries.map(([cat,items])=>line(cat,items,'competencia-item')).join('');
-  }).join('')+line('TOTAL GERAL',rows);
-}
-
 function render(){
-  const total=sum(shown)+sum(fixedSummaryRows());
+  const total=sum(shown);
   const guar=sum(shown.filter(r=>r.atendimento==='Garantia'));
   const fora=sum(shown.filter(r=>r.atendimento==='Fora de Garantia'));
   $('#kpiTotal').textContent=brl(total).replace('R$ ','').replace('R$ ','');
@@ -566,7 +519,6 @@ function render(){
   }
   else{$('#periodBadge').textContent='Sem resultados';}
   updateCharts();
-  updateFixedCosts();
   renderTable();
 }
 
@@ -770,7 +722,7 @@ function separarFaturasLocaliza(r){
 
 function expenseKey(r){return String(r.pk)+':'+String(r.id??'')}
 function load(data,live,edicoes={}){
-  all=(data||[]).map(r=>({...r,valor:Number(r.valor)||0,data:String(r.data||'').slice(0,10)})).filter(r=>r.data&&r.categoria).flatMap(separarFaturasLocaliza).map(r=>({...r,...(edicoes[expenseKey(r)]||{})}));
+  all=(data||[]).map(r=>({...r,valor:Number(r.valor)||0,data:String(r.data||'').slice(0,10)})).filter(r=>r.data&&r.categoria).flatMap(separarFaturasLocaliza).map(r=>({...r,...(edicoes[expenseKey(r)]||{})})).filter(r=>String(r.origem||'').trim().toUpperCase()!=='CUSTOS FIXOS');
   resetOptions();
   $('#statusBar').textContent=(live?'Banco conectado':'Dados carregados')+' · '+num(all.length)+' registros';
   apply();
