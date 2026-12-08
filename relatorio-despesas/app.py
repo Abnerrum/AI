@@ -903,7 +903,7 @@ def records(request: Request):
     with SessionLocal() as db:
         records = db.scalars(select(Despesa).where(
             Despesa.data >= date(2026, 9, 1),
-            Despesa.data < date(2026, 12, 1),
+            Despesa.data < date(2027, 1, 1),
         ).order_by(Despesa.data.desc(), Despesa.pk.desc())).all()
         identificacoes = {r.despesa_pk: r for r in db.scalars(select(IdentificacaoUso)).all()}
         pessoas_fonte = {r.id_origem: r for r in db.scalars(select(PessoaFonte)).all()}
@@ -1372,6 +1372,83 @@ async def sync_sheets(request: Request):
         raise HTTPException(400, str(err))
     except Exception as err:
         raise HTTPException(502, f"Erro ao buscar planilha Google Sheets: {str(err)[:200]}")
+
+
+
+@app.on_event("startup")
+def importar_clara_20261208():
+    """Importa o extrato aprovado de dezembro de forma transacional e idempotente."""
+    import json
+    raw = os.environ.get("NUCLEO_LOTE_CLARA_20261208_JSON", "")
+    if not raw:
+        return
+    if engine.dialect.name != "postgresql":
+        raise RuntimeError("Importação Clara requer PostgreSQL persistente.")
+    rows = json.loads(raw)
+    if (len(rows) != 18 or len({r[0] for r in rows}) != 18
+            or sum(r[3] for r in rows) != 213187
+            or any(not re.fullmatch(r"[0-9a-f-]{36}", r[0])
+                   or not date(2026, 12, 1) <= parse_date(r[1]) <= date(2026, 12, 4)
+                   or type(r[3]) is not int or r[3] <= 0
+                   or not re.fullmatch(r"\d{4}", r[4])
+                   or r[6] not in ("Alimentação", "Hospedagem", "Material de OS")
+                   for r in rows)):
+        raise ValueError("Lote Clara dezembro não confere.")
+    digest = hashlib.sha256(("CLARA_20261208:" + raw).encode()).hexdigest()
+    with SessionLocal.begin() as db:
+        claimed = db.execute(pg_insert(LoteImportado).values(chave=digest)
+            .on_conflict_do_nothing(index_elements=["chave"])
+            .returning(LoteImportado.chave)).scalar_one_or_none()
+        if claimed is None:
+            print("LOTE_CLARA_20261208: lote já importado", flush=True)
+            return
+        added = skipped = conflicts = pending = inserted_total = 0
+        for uid, day, supplier, cents, card, holder, category, description in rows:
+            original_id = "CLARA:" + uid
+            d = parse_date(day)
+            existing = db.scalars(select(Despesa).where(
+                func.upper(Despesa.origem) == "CLARA",
+                Despesa.id_origem.in_([original_id, uid]))).all()
+            if existing:
+                skipped += 1
+                if len(existing) != 1 or existing[0].data != d or existing[0].valor_centavos != cents:
+                    conflicts += 1
+                    continue
+                person_id = existing[0].id_origem
+            else:
+                # Mesmas regras operacionais: Reyner fora de garantia;
+                # alimentação dos demais cartões e material dos demais técnicos em garantia.
+                if "reyner" in holder.casefold() or card in {"9281", "1042", "8410", "2236"}:
+                    classification = "Fora de Garantia"
+                elif category in ("Alimentação", "Material de OS"):
+                    classification = "Garantia"
+                else:
+                    history = db.scalars(select(Despesa.atendimento).where(
+                        func.upper(Despesa.origem) == "CLARA",
+                        Despesa.placa.in_([card, card.lstrip("0"), "Cartão " + card]),
+                        Despesa.categoria == category,
+                        Despesa.data < date(2026, 12, 1),
+                        Despesa.atendimento.in_(["Garantia", "Fora de Garantia"])
+                    ).distinct()).all()
+                    classification = history[0] if len(history) == 1 else "Não classificado"
+                pending += int(classification == "Não classificado")
+                db.add(Despesa(
+                    chave=hashlib.sha256(original_id.encode()).hexdigest(),
+                    data=d, categoria=category, descricao=description[:240],
+                    placa=card, atendimento=classification, origem="CLARA",
+                    fornecedor=supplier, valor_centavos=cents, situacao="Aprovada",
+                    id_origem=original_id))
+                db.flush()
+                person_id = original_id
+                added += 1
+                inserted_total += cents
+            # Titular de origem não equivale à pessoa que efetivamente utilizou o item.
+            if db.get(PessoaFonte, person_id) is None:
+                db.add(PessoaFonte(id_origem=person_id, titular_cartao=holder,
+                                   descricao_origem=description[:2000]))
+        db.flush()
+    print(f"LOTE_CLARA_20261208: inseridos={added}, existentes={skipped}, "
+          f"conflitos={conflicts}, pendentes={pending}, centavos_inseridos={inserted_total}", flush=True)
 
 
 if __name__ == "__main__":
