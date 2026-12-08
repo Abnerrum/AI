@@ -196,7 +196,6 @@ html[data-theme="light"] .person-name{color:#2058a6}
   <div style="flex:1;text-align:center;font-size:11px" id="statusBar">Carregando…</div>
   <div class="header-actions">
     <a class="hbtn teal" href="/axt-via-dre" style="text-decoration:none">▤ <span>AXT VIA DRE</span></a>
-    <a class="hbtn teal" href="#localizaInfracoes" style="text-decoration:none">Localiza — Infrações</a>
     <button class="hbtn green" id="importButton">⬆ <span>Importar Excel/CSV</span></button>
     <button class="hbtn teal" id="sheetsButton">☁ <span>Google Sheets</span></button>
     <button class="hbtn" id="fontesButton">⚙ <span>Fontes de Dados</span></button>
@@ -298,23 +297,7 @@ html[data-theme="light"] .person-name{color:#2058a6}
   </div>
 
 
-  <section class="card" id="localizaInfracoes" style="margin-top:16px;scroll-margin-top:90px">
-    <div class="card-title">Localiza — Infrações de trânsito</div>
-    <p class="person-note">Notificações pendentes de faturamento: controle separado, sem somar aos indicadores financeiros. Empresas identificadas separadamente; classificação de garantia não informada.</p>
-    {% for empresa in infracoes_localiza|default([])|groupby('empresa') %}
-    <div style="margin:14px 0 7px;font-weight:700">{{ empresa.grouper }} — {{ empresa.list|length }} registro(s) — R$ {{ "{:,.2f}".format((empresa.list|sum(attribute='valor_centavos'))/100).replace(",", "_").replace(".", ",").replace("_", ".") }} notificados</div>
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Placa</th><th>Data</th><th>AIT</th><th>Órgão</th><th>Infração</th><th>Gravidade / pontos</th><th>Prazo de indicação</th><th>Situação</th><th>Faturamento</th><th>Valor notificado (R$)</th></tr></thead>
-        <tbody>{% for item in empresa.list %}
-          <tr><td>{{ item.placa }}</td><td>{{ item.data[8:10] }}/{{ item.data[5:7] }}/{{ item.data[:4] }}</td><td>{{ item.ait }}</td><td>{{ item.orgao }}</td><td>{{ item.codigo }} — {{ item.descricao }}</td><td>{{ item.gravidade }} / {{ item.pontos }}</td><td>{{ item.limite[8:10] }}/{{ item.limite[5:7] }}/{{ item.limite[:4] }}</td><td>{{ item.situacao }}</td><td>{{ item.faturamento }}</td><td>{{ "{:,.2f}".format(item.valor_centavos/100).replace(",", "_").replace(".", ",").replace("_", ".") }}</td></tr>
-        {% endfor %}</tbody>
-      </table>
-    </div>
-    {% else %}
-    <p>Nenhuma infração cadastrada.</p>
-    {% endfor %}
-  </section>
+
 
 </main>
 
