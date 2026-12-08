@@ -1565,6 +1565,77 @@ def importar_veloe_combustivel_20261208():
           f"ambiguos={conflicts}, pendentes={pending}, centavos_inseridos={inserted_total}", flush=True)
 
 
+
+@app.on_event("startup")
+def importar_posto_xodo_20261208():
+    """Importa o valor líquido de abastecimentos WebPosto / Posto Xodó."""
+    import json
+    raw = os.environ.get("NUCLEO_LOTE_XODO_20261208_JSON", "")
+    if not raw:
+        return
+    if engine.dialect.name != "postgresql":
+        raise RuntimeError("Importação Xodó requer PostgreSQL persistente.")
+    rows = json.loads(raw)
+    if (len(rows) != 25 or len({r[2] for r in rows}) != 25
+            or sum(r[7] for r in rows) != 332935
+            or sum(r[8] for r in rows) != 68527
+            or sum(r[7]-r[8]+r[9] for r in rows) != 264408
+            or any(len(r) != 11
+                   or not date(2026, 12, 1) <= parse_date(r[0]) <= date(2026, 12, 8)
+                   or not re.fullmatch(r"\d+", r[2])
+                   or not re.fullmatch(r"[A-Z0-9]{7}", r[3])
+                   or r[5] not in ("NUCLEO", "AXT VIA")
+                   or (r[5] == "AXT VIA") != (r[3] in {"TEU2C47", "TXI5B84"})
+                   or r[7]-r[8]+r[9] <= 0 for r in rows)):
+        raise ValueError("Lote Posto Xodó não confere.")
+    digest = hashlib.sha256(("XODO_20261208:" + raw).encode()).hexdigest()
+    with SessionLocal.begin() as db:
+        claimed = db.execute(pg_insert(LoteImportado).values(chave=digest)
+            .on_conflict_do_nothing(index_elements=["chave"])
+            .returning(LoteImportado.chave)).scalar_one_or_none()
+        if claimed is None:
+            print("XODO_20261208: lote já importado", flush=True)
+            return
+        added = skipped = ambiguous = total = garantia = fora = 0
+        for day, hour, coupon, plate, driver, center, liters, gross, discount, extra, nfe in rows:
+            d = parse_date(day)
+            net = gross - discount + extra
+            uid = "WEBPOSTO:PX01:" + d.isoformat() + ":" + coupon
+            possible = db.scalars(select(Despesa).where(
+                Despesa.data == d,
+                func.replace(func.upper(Despesa.placa), "-", "") == plate
+            )).all()
+            source = [x for x in possible if normalized(x.categoria) == "combustivel"
+                      and any(t in normalized((x.origem or "") + " " + (x.fornecedor or "")) for t in ("xodo", "webposto"))]
+            exact = [x for x in source if x.id_origem == uid or
+                     re.search(r"(?<!\d)0*" + re.escape(coupon) + r"(?!\d)",
+                               (x.id_origem or "") + " " + (x.descricao or ""))]
+            if exact:
+                skipped += 1
+                continue
+            if any(x.valor_centavos in {net, gross} for x in source):
+                skipped += 1
+                ambiguous += 1
+                continue
+            classification = "Fora de Garantia" if center == "AXT VIA" else "Garantia"
+            descricao = (f"Etanol | {liters} L | {hour} | Cupom {coupon} | NF-e {nfe} | "
+                         f"Motorista: {driver} | CC: {center} | Bruto R$ {gross/100:.2f} | "
+                         f"Desconto R$ {discount/100:.2f} | Acréscimo R$ {extra/100:.2f}")
+            db.add(Despesa(chave=hashlib.sha256(uid.encode()).hexdigest(), data=d,
+                categoria="Combustível", descricao=descricao[:240], placa=plate,
+                atendimento=classification, origem="POSTO XODÓ", fornecedor="POSTO XODÓ",
+                valor_centavos=net, situacao="Extrato WebPosto", id_origem=uid))
+            db.flush()
+            added += 1
+            total += net
+            if center == "AXT VIA":
+                fora += net
+            else:
+                garantia += net
+    print(f"XODO_20261208: inseridos={added}, existentes_ou_ambiguos={skipped}, "
+          f"ambiguos={ambiguous}, centavos_inseridos={total}, garantia={garantia}, fora={fora}", flush=True)
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("PORT", 5000)))
