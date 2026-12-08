@@ -141,6 +141,15 @@ class EdicaoDespesa(Base):
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class InfracaoLocaliza(Base):
+    __tablename__ = "infracoes_localiza"
+    chave: Mapped[str] = mapped_column(String(64), primary_key=True)
+    empresa: Mapped[str] = mapped_column(String(150), nullable=False)
+    dados: Mapped[str] = mapped_column(Text, nullable=False)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc))
+
+
 Base.metadata.create_all(engine)
 
 app = FastAPI(title="Relatório Financeiro — Núcleo Service", docs_url=None, redoc_url=None)
@@ -882,8 +891,13 @@ async def logout(request: Request):
 def dashboard(request: Request):
     if not authenticated(request):
         return RedirectResponse("/login", status_code=303)
+    import json
+    with SessionLocal() as db:
+        infracoes = [json.loads(row.dados) for row in db.scalars(
+            select(InfracaoLocaliza).order_by(InfracaoLocaliza.empresa, InfracaoLocaliza.chave)).all()]
     return templates.TemplateResponse(request, "index.html", {
         "csrf_token": request.session["csrf_token"], "username": ADMIN_USERNAME,
+        "infracoes_localiza": infracoes,
     })
 
 
@@ -1449,6 +1463,37 @@ def importar_clara_20261208():
         db.flush()
     print(f"LOTE_CLARA_20261208: inseridos={added}, existentes={skipped}, "
           f"conflitos={conflicts}, pendentes={pending}, centavos_inseridos={inserted_total}", flush=True)
+
+
+
+@app.on_event("startup")
+def importar_infracoes_localiza_20261208():
+    """Controle separado de notificações, sem impacto no financeiro faturado."""
+    import json
+    raw = os.environ.get("NUCLEO_LOCALIZA_INFRACOES_20261208_JSON", "")
+    if not raw:
+        return
+    if engine.dialect.name != "postgresql":
+        raise RuntimeError("Importação Localiza requer PostgreSQL persistente.")
+    rows = json.loads(raw)
+    if (len(rows) != 2 or sum(r["valor_centavos"] for r in rows) != 39046
+            or len({(r["orgao"], r["ait"]) for r in rows}) != 2
+            or any(r["faturamento"] != "Não informado"
+                   or r["situacao"] != "Pendente Indicação"
+                   or r["empresa"] not in ("Núcleo Service", "TXM Vitória")
+                   or not re.fullmatch(r"[A-Z0-9]{7}", r["placa"])
+                   for r in rows)):
+        raise ValueError("Lote de infrações Localiza não confere.")
+    inserted = 0
+    with SessionLocal.begin() as db:
+        for item in rows:
+            key = hashlib.sha256(("LOCALIZA:" + item["orgao"] + ":" + item["ait"]).encode()).hexdigest()
+            added = db.execute(pg_insert(InfracaoLocaliza).values(
+                chave=key, empresa=item["empresa"], dados=json.dumps(item, ensure_ascii=False))
+                .on_conflict_do_nothing(index_elements=["chave"])
+                .returning(InfracaoLocaliza.chave)).scalar_one_or_none()
+            inserted += int(added is not None)
+    print(f"LOCALIZA_INFRACOES_20261208: inseridas={inserted}, existentes={len(rows)-inserted}, valor_notificado_centavos=39046, impacto_despesas=0", flush=True)
 
 
 if __name__ == "__main__":
