@@ -1496,6 +1496,75 @@ def importar_infracoes_localiza_20261208():
     print(f"LOCALIZA_INFRACOES_20261208: inseridas={inserted}, existentes={len(rows)-inserted}, valor_notificado_centavos=39046, impacto_despesas=0", flush=True)
 
 
+
+@app.on_event("startup")
+def importar_veloe_combustivel_20261208():
+    """Adiciona somente abastecimentos novos do extrato Veloe, sem substituir registros."""
+    import json
+    raw = os.environ.get("NUCLEO_LOTE_VELOE_COMBUSTIVEL_20261208_JSON", "")
+    if not raw:
+        return
+    if engine.dialect.name != "postgresql":
+        raise RuntimeError("Importação Veloe requer PostgreSQL persistente.")
+    rows = json.loads(raw)
+    if (len(rows) != 7 or sum(r[7] for r in rows) != 110149
+            or len({(r[0], r[2], r[3]) for r in rows}) != 7
+            or any(len(r) != 8 or not date(2026, 12, 1) <= parse_date(r[0]) <= date(2026, 12, 4)
+                   or not re.fullmatch(r"\d+", r[2])
+                   or r[3] not in {"TEW0F15", "TEW0F14", "TXA3E97"}
+                   or type(r[7]) is not int or r[7] <= 0
+                   for r in rows)):
+        raise ValueError("Lote Veloe combustível não confere.")
+    digest = hashlib.sha256(("VELOE_COMBUSTIVEL_20261208:" + raw).encode()).hexdigest()
+    with SessionLocal.begin() as db:
+        claimed = db.execute(pg_insert(LoteImportado).values(chave=digest)
+            .on_conflict_do_nothing(index_elements=["chave"])
+            .returning(LoteImportado.chave)).scalar_one_or_none()
+        if claimed is None:
+            print("VELOE_COMBUSTIVEL_20261208: lote já importado", flush=True)
+            return
+        added = skipped = conflicts = pending = inserted_total = 0
+        for day, hour, auth, plate, supplier, city, liters, cents in rows:
+            d = parse_date(day)
+            uid = "VELOE:COMBUSTIVEL:14955823:" + day + ":" + plate + ":" + auth
+            matches = db.scalars(select(Despesa).where(
+                Despesa.data == d, func.upper(Despesa.placa) == plate,
+                Despesa.valor_centavos == cents)).all()
+            same = [x for x in matches if normalized(x.categoria) == "combustivel"]
+            exact = [x for x in same if x.id_origem == uid or
+                     (("veloe" in normalized(x.origem)) and
+                      (x.id_origem == auth or re.search(r"(?<!\d)" + re.escape(auth) + r"(?!\d)", x.id_origem or "")))]
+            if exact:
+                skipped += 1
+                continue
+            if same:
+                # Não duplicar lançamentos antigos sem identificador compatível.
+                skipped += 1
+                conflicts += 1
+                continue
+            if plate in {"TEW0F15", "TXA3E97"}:
+                classification = "Garantia"
+            else:
+                history = db.scalars(select(Despesa.atendimento).where(
+                    func.upper(Despesa.placa) == plate,
+                    Despesa.data < date(2026, 12, 1),
+                    func.lower(Despesa.categoria).in_(["combustível", "combustivel"]),
+                    Despesa.atendimento.in_(["Garantia", "Fora de Garantia"])
+                ).distinct()).all()
+                classification = history[0] if len(history) == 1 else "Não classificado"
+            pending += int(classification == "Não classificado")
+            db.add(Despesa(chave=hashlib.sha256(uid.encode()).hexdigest(), data=d,
+                categoria="Combustível", descricao=f"Etanol | {liters} L | {city} | {hour} | Autorização {auth}",
+                placa=plate, atendimento=classification, origem="VELOE GO",
+                fornecedor=supplier, valor_centavos=cents,
+                situacao="Extrato VELOE", id_origem=uid))
+            db.flush()
+            added += 1
+            inserted_total += cents
+    print(f"VELOE_COMBUSTIVEL_20261208: inseridos={added}, existentes_ou_ambiguos={skipped}, "
+          f"ambiguos={conflicts}, pendentes={pending}, centavos_inseridos={inserted_total}", flush=True)
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("PORT", 5000)))
